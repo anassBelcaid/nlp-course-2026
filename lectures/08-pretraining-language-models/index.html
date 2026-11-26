@@ -44,6 +44,9 @@
   <link rel="stylesheet" href="gpt.css">
   <link rel="stylesheet" href="t5.css">
   <link rel="stylesheet" href="synthesis.css">
+  <link rel="stylesheet" href="reuse.css">
+  <link rel="stylesheet" href="finetuning.css">
+  <link rel="stylesheet" href="stanford-ending.css">
   <link href="../../site_libs/revealjs/plugin/quarto-line-highlight/line-highlight.css" rel="stylesheet">
   <link href="../../site_libs/revealjs/plugin/reveal-menu/menu.css" rel="stylesheet">
   <link href="../../site_libs/revealjs/plugin/reveal-menu/quarto-menu.css" rel="stylesheet">
@@ -204,7 +207,7 @@ Conceptual illustration · applications can require further adaptation; pretrain
 </p>
 <aside class="notes">
 <p>Trace the image from left to right. The documents supply observed text. The upper branch suggests a missing token; the lower branch suggests the next token. The loop changes model parameters. Session 1 opens this learning process and also introduces T5’s missing-span recipe, which is not separately drawn in the image.</p>
-<p>Then point to the applications. They are examples of possible uses, not immediate capabilities guaranteed by pretraining. Session 2 follows the learned weights into classification, token labeling, question answering, and prompted generation. Document search is shown as an application in the overview, but its full pipeline belongs to the later RAG lecture. This artwork is schematic, not measured evidence.</p>
+<p>Then point to the applications. They are examples of possible uses, not immediate capabilities guaranteed by pretraining. Session 2 follows the learned weights into sentiment classification, prompted generation, and the research story of scaling. Document search is shown as an application in the overview, but its full pipeline belongs to the later RAG lecture. This artwork is schematic, not measured evidence.</p>
 <style type="text/css">
         span.MJX_Assistive_MathML {
           position:absolute!important;
@@ -2109,8 +2112,1126 @@ Next session: define the task output, decide which weights change, and evaluate 
           overflow: hidden!important;
           display:block!important;
       }</style></aside>
-<!-- Session 1 ends here. After instructor review, include _session2-plan.qmd
-to open Session 2; it must not appear in the opening sequence. -->
+</section>
+<section id="session-2" class="slide level2 session-contents">
+<h2>Session 2 · From model reuse to scale</h2>
+<p class="session-lead">
+What changes when we scale the model—and how should we spend the compute?
+</p>
+<div class="session-agenda">
+<div>
+<b>01</b><strong>From pretraining to reuse</strong><span>Learned weights and evidence of transfer.</span><em>10 min</em>
+</div>
+<div>
+<b>02</b><strong>One task: sentiment</strong><span>Encoder applications, a task head, and update choices.</span><em>20 min</em>
+</div>
+<div>
+<b>03</b><strong>The GPT trajectory</strong><span>GPT → GPT-2 → GPT-3: changing how models are used.</span><em>20 min</em>
+</div>
+<div>
+<b>04</b><strong>In-context learning</strong><span>Zero-shot and few-shot tasks with fixed parameters.</span><em>20 min</em>
+</div>
+<div>
+<b>05</b><strong>Scaling and compute</strong><span>Parameters, tokens, loss, and the Chinchilla result.</span><em>25 min</em>
+</div>
+<div>
+<b>06</b><strong>Capabilities and limits</strong><span>Knowledge, memorization, bias; bridge to instruction following.</span><em>15 min</em>
+</div>
+</div>
+<p class="session-budget">
+110 minutes of material, including a 5-minute closing bridge + 10 minutes for discussion or a break.
+</p>
+<p class="route-question">
+Is a larger model the best use of a fixed training-compute budget?
+</p>
+<aside class="notes">
+<p>TIME: 1 minute, included in the first 10-minute section. Revised with the instructor on 12 November: sentiment is the sole worked application. Detailed NER/QA and the small BERT-tiny experiment are removed from the active deck but retained as optional source material. The NER-based frozen-feature comparison is also optional.</p>
+<p>The remaining agenda is a proposal, not authored slides. Follow the supplied Stanford PDF viewer pages 42–56 (printed slides 44 onward): GPT transfer, GPT-2, GPT-3 and in-context learning, scaling laws, compute allocation, and what models learn or memorize. Use primary-paper figures, with readable axes and stated settings. Correct historical source metadata rather than copying slide typos (GPT-2 is 2019).</p>
+<p>Distinguish Kaplan et al.&nbsp;(2020) from Hoffmann et al.&nbsp;(2022): empirical scaling studies lead to different allocation recommendations. Chinchilla compares fewer parameters and more tokens under approximately the same training-compute budget as Gopher; this is not a claim that it used more total training compute. Training and inference efficiency are distinct, and a compute-optimal rule is not universal.</p>
+<p>Final item: 10 minutes on capabilities, memorization, bias, and limitations, then 5 minutes bridging to instruction following. Instruction tuning, preference optimization, LoRA, adapters, and quantization remain in Lecture 09.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="reuse-checkpoint" class="slide level2 reuse-slide">
+<h2>A new review enters the saved model</h2>
+<p class="reuse-lead">
+Start where Session 1 ended: <strong>“I loved this film.”</strong>
+</p>
+<svg class="syn-weights-diagram" viewbox="0 0 1320 370" role="img" aria-label="A saved checkpoint contains learned weights. Supplying a new sentence to those weights computes new contextual states. Those states are outputs for that input, while the saved parameters can be reused again.">
+<defs><marker id="reuse-arrow" viewbox="0 0 10 10" refx="9" refy="5" markerwidth="7" markerheight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#0f7881"></path></marker></defs>
+<g font-family="sans-serif" fill="#17364a" text-anchor="middle"><rect x="35" y="140" width="365" height="145" rx="12" fill="#17364a"></rect><text x="217" y="192" font-size="28" fill="white" font-weight="bold">SAVED CHECKPOINT θ*</text><text x="217" y="243" font-size="27" fill="white">learned parameter arrays</text>
+<rect x="485" y="20" width="515" height="75" rx="12" fill="#f0e6d4"></rect><text x="742" y="68" font-size="32">“I loved this film.”</text><path d="M742 105V158" stroke="#0f7881" stroke-width="3" marker-end="url(#reuse-arrow)"></path>
+<path d="M410 210H555" stroke="#0f7881" stroke-width="3" marker-end="url(#reuse-arrow)"></path><rect x="570" y="170" width="340" height="115" rx="12" fill="#dfece6"></rect><text x="740" y="218" font-size="29">Forward computation</text><text x="740" y="257" font-size="25">uses the saved weights</text>
+<path d="M920 225H1025" stroke="#0f7881" stroke-width="3" marker-end="url(#reuse-arrow)"></path><rect x="1040" y="170" width="250" height="115" rx="12" fill="#dde8f0"></rect><text x="1165" y="217" font-size="32">h₁, h₂, …</text><text x="1165" y="259" font-size="24">contextual states</text>
+<text x="217" y="345" font-size="26">Reusable across inputs</text><text x="1040" y="345" font-size="26">Computed for this input</text></g></svg>
+<div class="reuse-pair">
+<div>
+<span class="reuse-label">CHANGE THE INPUT</span>
+<p>
+“I disliked this film.”
+</p>
+<strong>New contextual states</strong>
+<p>
+The saved weights can stay fixed.
+</p>
+</div>
+<div>
+<span class="reuse-label">DEFINE THE TASK</span>
+<p>
+Review → <strong>positive / negative</strong>
+</p>
+<strong>A sentiment decision</strong>
+<p>
+This output rule still needs to be established.
+</p>
+</div>
+</div>
+<p class="reuse-summary">
+A checkpoint is reusable knowledge in parameters; a representation is a computation for one input.
+</p>
+<p class="s1-source">
+Reuses Session 1’s weights-to-states diagram. Sentences and labels are authored examples, not measured predictions. Keep the tokenizer and configuration with the weights.
+</p>
+<aside class="notes">
+<p>TIME: 2 minutes. Point at the same saved weights and change only loved to disliked. Ask which objects are recomputed: token IDs can change, and contextual states are recomputed. A forward pass alone does not update the checkpoint. Do not claim that these particular states already separate positive and negative reviews perfectly. The target label is supplied by the task annotation, not by the pretraining recipe. For this diagram, think of BERT encoder states; for a decoder family the usable states and input interface differ. No numerical vectors or model outputs are fabricated. Transition: which learned components do our three recipes make available?</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="reuse-recipes" class="slide level2 reuse-slide">
+<h2>Three routes to a reusable backbone</h2>
+<p class="reuse-lead">
+Recall the training signal once; now follow the learned parameters.
+</p>
+<table class="reuse-table">
+<thead>
+<tr>
+<th>
+Recipe
+</th>
+<th>
+Signal from text
+</th>
+<th>
+Learned components available for reuse
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>
+BERT
+</th>
+<td>
+Recover selected tokens
+</td>
+<td>
+Token embeddings + bidirectional encoder
+</td>
+</tr>
+<tr>
+<th>
+GPT
+</th>
+<td>
+Predict the next token
+</td>
+<td>
+Token embeddings + causal decoder
+</td>
+</tr>
+<tr>
+<th>
+T5
+</th>
+<td>
+Reconstruct missing spans
+</td>
+<td>
+Embeddings + encoder + decoder
+</td>
+</tr>
+</tbody>
+</table>
+<div class="reuse-question">
+<span>COMMON PRODUCT</span><strong>A pretrained parameter state θ*</strong>
+<p>
+Vocabulary heads may be retained or replaced according to the downstream interface. The recipe does not restrict the model to one application.
+</p>
+</div>
+<p class="s1-source">
+Representative recipes: <a href="https://aclanthology.org/N19-1423/">Devlin et al.&nbsp;(2019)</a>; <a href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf">Radford et al.&nbsp;(2018)</a>; <a href="https://jmlr.org/papers/v21/20-074.html">Raffel et al.&nbsp;(2020)</a>. Original BERT also trained NSP; tied parameters remain shared.
+</p>
+<aside class="notes">
+<p>TIME: 2 minutes. Retrieve the three signals without repeating masks, loss arithmetic, attention, or autoregressive decoding. The last column lists the backbone, not every array in the checkpoint: pretraining heads were learned too. A GPT model can support classification; T5 can represent a class as output text. Explain neither task head nor prompting yet. Ask: is a saved checkpoint useful because it has this architecture, or because of the parameter values it learned? The ablation on the next slide helps separate these explanations within the paper’s setting.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="reuse-evidence" class="slide level2 reuse-slide">
+<h2>Did pretraining help beyond the architecture?</h2>
+<p class="reuse-lead">
+Original GPT · supervised downstream evaluation · Table 5 ablation
+</p>
+<div class="reuse-evidence-grid">
+<div>
+<table class="reuse-results">
+<thead>
+<tr>
+<th>
+Task<br><small>Accuracy (%) ↑</small>
+</th>
+<th>
+No pretraining
+</th>
+<th>
+Full pretrained model
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>
+SST-2<br><small>Sentiment</small>
+</th>
+<td>
+84.0
+</td>
+<td>
+91.3
+</td>
+</tr>
+<tr>
+<th>
+MNLI<br><small>Inference</small>
+</th>
+<td>
+75.7
+</td>
+<td>
+81.8
+</td>
+</tr>
+<tr>
+<th>
+QNLI<br><small>Question–sentence inference</small>
+</th>
+<td>
+71.2
+</td>
+<td>
+88.1
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div>
+<img class="reuse-chart" src="images/gpt-pretraining-ablation.svg" alt="Redrawn SST-2 accuracy chart on a zero-to-100 scale: 84.0 without pretraining and 91.3 for the full pretrained model, using Table 5 of Radford et al. 2018.">
+</div>
+</div>
+<p class="reuse-summary">
+<strong>Evidence:</strong> pretraining improved downstream accuracy in this study.
+</p>
+<p class="reuse-limit">
+Both conditions use task labels. Extra pretraining data and compute are part of this comparison.
+</p>
+<p class="s1-source">
+Selected columns, exact reported values: <a href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf#page=8">Radford et al.&nbsp;(2018), Table 5 and §5, PDF p.&nbsp;8</a>. Chart redrawn from SST-2 values. “Full” includes an auxiliary LM objective during fine-tuning. No uncertainty estimates are reported in this table.
+</p>
+<aside class="notes">
+<p>TIME: 3 minutes. Read the task and metric first. SST-2 is binary sentiment; MNLI is natural-language inference; QNLI is a question–sentence inference task, not extractive span scoring. All three displayed columns report accuracy. Other columns in the paper use different metrics; do not average the displayed numbers into a new general score. The full paper rows are “Transformer w/ aux LM (full)” and “Transformer w/o pre-training”. These are the authors’ reported ablations, not a new replication or equal-compute trial. The table does not explicitly name its evaluation split; do not invent a dev/test claim. The full model first learns on BooksCorpus and is then adapted with task labels. The comparison model is directly trained on supervised tasks. The full pipeline includes an auxiliary LM objective during fine-tuning; its separate ablation is not shown here. Explain the axes: SST-2 accuracy from zero to 100, two reported values, not a learning curve. There are no uncertainty intervals in Table 5; do not infer statistical significance. Ask students what they can conclude: transferable pretraining is useful in this setting. What they cannot conclude: unlabeled data eliminates task labels, or GPT beats every encoder. Historical importance: a general LM backbone can be reused across tasks. Transition: what must connect the reused representation to the sentiment label?</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="reuse-bridge" class="slide level2 reuse-slide">
+<h2>Reusable weights are the starting point</h2>
+<p class="reuse-lead">
+Carry the same example into the next section.
+</p>
+<div class="reuse-bridge-flow">
+<div>
+<span>INPUT</span><strong>“I loved this film.”</strong>
+<p>
+Observed review
+</p>
+</div>
+<b aria-hidden="true">→</b>
+<div>
+<span>PRETRAINED BACKBONE</span><strong>Contextual representation</strong>
+<p>
+Computed with learned weights
+</p>
+</div>
+<b aria-hidden="true">→</b>
+<div class="reuse-unknown">
+<span>NEW TASK INTERFACE</span><strong>?</strong>
+<p>
+positive / negative
+</p>
+</div>
+</div>
+<div class="reuse-synthesis">
+<p>
+<strong>Keep:</strong> learned parameters and their matching input conventions.
+</p>
+<p>
+<strong>Recompute:</strong> representations for each new example.
+</p>
+<p>
+<strong>Evaluate:</strong> performance on the downstream task, against a stated baseline.
+</p>
+</div>
+<p class="reuse-next">
+How do we turn the review’s representation into a sentiment decision—and which weights should learn?
+</p>
+<p class="s1-source">
+Conceptual bridge, not a measured prediction. The next section introduces the classification head and compares frozen features with full fine-tuning.
+</p>
+<aside class="notes">
+<p>TIME: 2 minutes. Compact synthesis, then collect initial answers to the final question. The question-mark box deliberately leaves the classifier mechanism unresolved. Do not show the head equation, classification loss, or full/frozen update controls yet: those belong to the next approved 25-minute section. The research result motivates adapting a pretrained model but does not determine the best adaptation strategy for every task. This is the end of the first Session 2 increment. Stop for instructor review.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="ft-encoder-tasks" class="slide level2 ft-slide">
+<h2>Where does a pretrained encoder help?</h2>
+<p class="ft-lead">
+One pretrained backbone → task-specific adaptation across language understanding
+</p>
+<table class="ft-task-map">
+<thead>
+<tr>
+<th>
+Benchmark
+</th>
+<th>
+What must the model decide?
+</th>
+<th>
+Output / reference
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>
+SST-2<small>Stanford Sentiment Treebank</small>
+</th>
+<td>
+What sentiment does a review express?
+</td>
+<td>
+Positive / negative<br><a href="https://aclanthology.org/D13-1170/">Socher et al., 2013</a>
+</td>
+</tr>
+<tr>
+<th>
+CoLA<small>Corpus of Linguistic Acceptability</small>
+</th>
+<td>
+Is this sentence linguistically acceptable?
+</td>
+<td>
+Acceptable / unacceptable<br><a href="https://aclanthology.org/Q19-1040/">Warstadt et al., 2019</a>
+</td>
+</tr>
+<tr>
+<th>
+QQP / MRPC<small>Question pairs / paraphrase corpus</small>
+</th>
+<td>
+Do the two texts convey the same meaning?
+</td>
+<td>
+Paraphrase / not paraphrase<br><a href="https://aclanthology.org/I05-5002/">Dolan &amp; Brockett, 2005 (MRPC)</a>
+</td>
+</tr>
+<tr>
+<th>
+STS-B<small>Semantic Textual Similarity Benchmark</small>
+</th>
+<td>
+How similar are the meanings of two sentences?
+</td>
+<td>
+Continuous similarity score<br><a href="https://aclanthology.org/S17-2001/">Cer et al., 2017</a>
+</td>
+</tr>
+<tr>
+<th>
+MNLI / QNLI / RTE<small>Inference / question NLI / entailment</small>
+</th>
+<td>
+Does one text support the other’s claim, or contain an answer?
+</td>
+<td>
+Task-specific inference labels<br><a href="https://aclanthology.org/W18-5446/">Wang et al., 2018 (GLUE)</a>
+</td>
+</tr>
+</tbody>
+</table>
+<p class="ft-map-takeaway">
+Sentiment is one instance of encoder reuse. The task determines the labels, head, loss, and evaluation metric.
+</p>
+<p class="s1-source">
+Adapted from Stanford CS224N pretraining, PDF p.&nbsp;30 (printed 32). Task definitions: linked dataset papers and <a href="https://aclanthology.org/W18-5446/">GLUE</a>; transfer results: <a href="https://aclanthology.org/N19-1423.pdf#page=5">Devlin et al.&nbsp;(2019), §4.1 / Table 1</a>. Each task is adapted separately; this is not one jointly trained universal classifier.
+</p>
+<aside class="notes">
+<p>TIME: 5 minutes. Orient the task before showing the sentiment mechanism. Stanford’s page 30 is printed slide 32 in the supplied PDF. Its table motivates the breadth of transfer; this slide expands task meanings and adds clickable research sources. SST-2 is the binary sentiment subset of the Stanford Sentiment Treebank. CoLA tests linguistic acceptability, not whether a sentence is factually true. QQP means Quora Question Pairs; MRPC means Microsoft Research Paraphrase Corpus. Their domains differ. STS-B is a regression task: similarity is graded rather than a binary paraphrase label. MNLI means Multi-Genre Natural Language Inference, with entailment, neutral, and contradiction labels. RTE means Recognizing Textual Entailment and uses a binary entailment decision in GLUE. QNLI converts question-answering data into question– sentence classification: whether the sentence contains the answer. It is not span extraction. Do not imply that all three inference tasks have the same label set. BERT Table 1 uses different metrics across tasks: accuracy, F1, Matthews correlation, and correlations for similarity. These task names are not interchangeable benchmarks. The pretrained checkpoint is the shared starting point; separately adapted parameters and heads differ by task. Other tasks remain context only; sentiment is our sole worked application. Transition: sentiment lets us isolate the change of supervision and the new task head.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="ft-sentiment" class="slide level2 ft-slide">
+<h2>Sentiment: read one state, predict one label</h2>
+<p class="s1-lead">
+Every token can inform <b>[CLS]</b>. The new head reads its final contextual state.
+</p>
+<svg class="s4-svg" viewbox="0 0 1280 470" role="img" aria-labelledby="s4-sentiment-title s4-sentiment-desc">
+<title id="s4-sentiment-title">sentiment</title><desc id="s4-sentiment-desc">All input tokens enter a pretrained bidirectional encoder. The final CLS state enters a new two-class head, producing sentiment scores. Other token states are not directly classified.</desc>
+<defs><marker id="s4-sentiment-arrow" viewbox="0 0 10 10" refx="9" refy="5" markerwidth="6" markerheight="6" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#0f7881"></path></marker></defs>
+<path d="M110 345L110 270" class="s4-svg-attention s4-svg-focus"></path>
+<path d="M110 345L285 270" class="s4-svg-attention"></path>
+<path d="M110 345L460 270" class="s4-svg-attention"></path>
+<path d="M110 345L635 270" class="s4-svg-attention"></path>
+<path d="M110 345L810 270" class="s4-svg-attention"></path>
+<path d="M110 345L985 270" class="s4-svg-attention"></path>
+<path d="M110 345L1160 270" class="s4-svg-attention"></path>
+<path d="M285 345L110 270" class="s4-svg-attention s4-svg-focus"></path>
+<path d="M285 345L285 270" class="s4-svg-attention"></path>
+<path d="M285 345L460 270" class="s4-svg-attention"></path>
+<path d="M285 345L635 270" class="s4-svg-attention"></path>
+<path d="M285 345L810 270" class="s4-svg-attention"></path>
+<path d="M285 345L985 270" class="s4-svg-attention"></path>
+<path d="M285 345L1160 270" class="s4-svg-attention"></path>
+<path d="M460 345L110 270" class="s4-svg-attention s4-svg-focus"></path>
+<path d="M460 345L285 270" class="s4-svg-attention"></path>
+<path d="M460 345L460 270" class="s4-svg-attention"></path>
+<path d="M460 345L635 270" class="s4-svg-attention"></path>
+<path d="M460 345L810 270" class="s4-svg-attention"></path>
+<path d="M460 345L985 270" class="s4-svg-attention"></path>
+<path d="M460 345L1160 270" class="s4-svg-attention"></path>
+<path d="M635 345L110 270" class="s4-svg-attention s4-svg-focus"></path>
+<path d="M635 345L285 270" class="s4-svg-attention"></path>
+<path d="M635 345L460 270" class="s4-svg-attention"></path>
+<path d="M635 345L635 270" class="s4-svg-attention"></path>
+<path d="M635 345L810 270" class="s4-svg-attention"></path>
+<path d="M635 345L985 270" class="s4-svg-attention"></path>
+<path d="M635 345L1160 270" class="s4-svg-attention"></path>
+<path d="M810 345L110 270" class="s4-svg-attention s4-svg-focus"></path>
+<path d="M810 345L285 270" class="s4-svg-attention"></path>
+<path d="M810 345L460 270" class="s4-svg-attention"></path>
+<path d="M810 345L635 270" class="s4-svg-attention"></path>
+<path d="M810 345L810 270" class="s4-svg-attention"></path>
+<path d="M810 345L985 270" class="s4-svg-attention"></path>
+<path d="M810 345L1160 270" class="s4-svg-attention"></path>
+<path d="M985 345L110 270" class="s4-svg-attention s4-svg-focus"></path>
+<path d="M985 345L285 270" class="s4-svg-attention"></path>
+<path d="M985 345L460 270" class="s4-svg-attention"></path>
+<path d="M985 345L635 270" class="s4-svg-attention"></path>
+<path d="M985 345L810 270" class="s4-svg-attention"></path>
+<path d="M985 345L985 270" class="s4-svg-attention"></path>
+<path d="M985 345L1160 270" class="s4-svg-attention"></path>
+<path d="M1160 345L110 270" class="s4-svg-attention s4-svg-focus"></path>
+<path d="M1160 345L285 270" class="s4-svg-attention"></path>
+<path d="M1160 345L460 270" class="s4-svg-attention"></path>
+<path d="M1160 345L635 270" class="s4-svg-attention"></path>
+<path d="M1160 345L810 270" class="s4-svg-attention"></path>
+<path d="M1160 345L985 270" class="s4-svg-attention"></path>
+<path d="M1160 345L1160 270" class="s4-svg-attention"></path>
+<rect x="67" y="345" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="110" y="443" class="s4-svg-label" text-anchor="middle">[CLS]</text>
+<rect x="67" y="228" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="110" y="218" class="s4-svg-small" text-anchor="middle">h[CLS]</text>
+<rect x="242" y="345" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="285" y="443" class="s4-svg-label" text-anchor="middle">Uneven</text>
+<rect x="242" y="228" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="285" y="218" class="s4-svg-small" text-anchor="middle">hᵢ</text>
+<rect x="417" y="345" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="460" y="443" class="s4-svg-label" text-anchor="middle">,</text>
+<rect x="417" y="228" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="460" y="218" class="s4-svg-small" text-anchor="middle">hᵢ</text>
+<rect x="592" y="345" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="635" y="443" class="s4-svg-label" text-anchor="middle">yet</text>
+<rect x="592" y="228" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="635" y="218" class="s4-svg-small" text-anchor="middle">hᵢ</text>
+<rect x="767" y="345" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="810" y="443" class="s4-svg-label" text-anchor="middle">moving</text>
+<rect x="767" y="228" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="810" y="218" class="s4-svg-small" text-anchor="middle">hᵢ</text>
+<rect x="942" y="345" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="985" y="443" class="s4-svg-label" text-anchor="middle">.</text>
+<rect x="942" y="228" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="985" y="218" class="s4-svg-small" text-anchor="middle">hᵢ</text>
+<rect x="1117" y="345" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="1160" y="443" class="s4-svg-label" text-anchor="middle">[SEP]</text>
+<rect x="1117" y="228" width="86" height="42" rx="10" class="s4-svg-backbone"></rect>
+<text x="1160" y="218" class="s4-svg-small" text-anchor="middle">hᵢ</text>
+<path d="M110 228L110 155" class="s4-svg-line" marker-end="url(#s4-sentiment-arrow)"></path>
+<rect x="30" y="73" width="280" height="80" rx="10" class="s4-svg-head"></rect>
+<text x="170" y="108" class="s4-svg-label" text-anchor="middle">NEW sentiment head</text>
+<text x="170" y="137" class="s4-svg-small" text-anchor="middle">W h[CLS] + b</text>
+<path d="M310 113L490 113" class="s4-svg-line" marker-end="url(#s4-sentiment-arrow)"></path>
+<rect x="510" y="65" width="260" height="95" rx="10" class="s4-svg-neutral"></rect>
+<text x="640" y="102" class="s4-svg-label" text-anchor="middle">negative / positive</text>
+<text x="640" y="138" class="s4-svg-small" text-anchor="middle">two scores → softmax</text>
+<text x="1010" y="93" class="s4-svg-small" text-anchor="middle">Label from annotation</text>
+<text x="1010" y="136" class="s4-svg-answer" text-anchor="middle">positive</text>
+<text x="780" y="193" class="s4-svg-small" text-anchor="middle">REUSED: embeddings + contextual layers</text>
+<text x="640" y="410" class="s4-svg-small" text-anchor="middle">Input token representations</text>
+</svg>
+<p class="s1-takeaway">
+The encoder builds the representation; the head converts it into task scores.
+</p>
+<p class="s1-source">
+<a href="https://aclanthology.org/N19-1423.pdf#page=5">BERT §4.1 and Appendix A.5</a> · original schematic; edges indicate permitted attention, not measured weights.
+</p>
+<aside class="notes">
+<p>TIME: 3 minutes. Use “Uneven, yet moving.” with the authored positive label. Trace bottom to top. The visible token strings are a teaching sequence, not a claim about exact production tokenization. Embeddings enter bidirectional Transformer layers. All supplied tokens can affect the final CLS vector. The diagram shows one representative mixing stage, not BERT’s full depth. The highlighted lines focus on CLS, but all other contextual states are also computed. CLS is a learned input symbol at position zero; its final representation is context-dependent, not a fixed sentence embedding and not an arithmetic mean. Supervised training makes the classifier use this state for sentiment.</p>
+<p>Preview W and b as newly initialized task parameters; the next slide defines their shapes. For two classes, W has two rows and as many columns as the hidden-state dimension; b has two entries. The vector z contains scores, not probabilities. Softmax turns the scores into probabilities over the two classes. We use a direct linear head on final CLS for this lesson and the recorded comparison; implementations may use a pretrained pooler or dropout before the head. A pretrained encoder with a random sentiment head is not already a trained sentiment classifier. No measured sentiment probabilities are shown here.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="ft-head" class="slide level2 ft-slide">
+<h2>The new head defines the label space</h2>
+<p class="ft-source">
+“Uneven, yet moving.” · annotation: <strong>positive</strong>
+</p>
+<div class="ft-two">
+<div>
+<p><span class="ft-label">REUSED ENCODER</span></p>
+<p><span class="math display">\[h=\operatorname{BERT}_{\theta}(x)_{\rm CLS}\in\mathbb R^d\]</span></p>
+<p>
+A contextual state computed for this review.
+</p>
+<p>
+For BERT-base, <strong>d = 768</strong>.
+</p>
+</div>
+<div>
+<p><span class="ft-label">NEW SENTIMENT HEAD</span></p>
+<p><span class="math display">\[z=Wh+b,\qquad p=\operatorname{softmax}(z)\]</span></p>
+<p>
+Two rows of W: <strong>negative, positive</strong>.
+</p>
+<p>
+W ∈ ℝ<sup>2×d</sup> · b ∈ ℝ<sup>2</sup> · z, p ∈ ℝ<sup>2</sup>
+</p>
+</div>
+</div>
+<div class="ft-contract">
+<strong>Two sentiment classes ≠ the pretraining vocabulary.</strong>
+<p>
+The tokenizer and encoder are reused. The sentiment head is newly initialized and trained with annotated reviews.
+</p>
+</div>
+<p class="ft-takeaway">
+Keep the class order explicit: y = 0 for negative, y = 1 for positive.
+</p>
+<p class="s1-source">
+Direct linear head on final [CLS] for teaching; implementations may add a pooler or dropout. <a href="https://aclanthology.org/N19-1423.pdf#page=5">Devlin et al.&nbsp;(2019), §4.1</a>. No measured probabilities on this slide.
+</p>
+<aside class="notes">
+<p>TIME: 3 minutes. First define x as the tokenized input with special tokens, θ as encoder parameters, and h as the contextual state at CLS. W and b belong to the new classifier. Token IDs, class IDs, and hidden coordinates have different roles. A positive class ID is an annotation, not the vocabulary ID of the word positive. An input CLS embedding and a final contextual CLS state are not the same vector. The existing pretraining vocabulary head does not serve as our two-class head. The architecture and input conventions remain useful even though the output task changes. No review is masked for this supervised classification example.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="ft-updates" class="slide level2 ft-slide">
+<h2>Fine-tuning changes the reader as well as the head</h2>
+<div class="lab-toolbar">
+<button data-s4-mode="full" aria-pressed="true">
+Full fine-tuning
+</button>
+<button data-s4-mode="frozen" aria-pressed="false">
+Frozen features
+</button>
+<span>Same architecture and labels.<br>Change which parameters may update.</span>
+</div>
+<div id="s4-update-graph" class="s4-update-graph" data-mode="full">
+<div class="s4-update-input">
+tokens<br><small>fixed tokenizer</small>
+</div>
+<i>→</i>
+<div class="s4-update-backbone">
+<span class="lab-label">LOADED FROM PRETRAINING</span><b>Embeddings +<br>Transformer layers θ</b><span id="s4-backbone-status" class="s4-update-status">UPDATED</span>
+</div>
+<i>→</i>
+<div class="s4-update-head">
+<span class="lab-label">NEW PARAMETERS</span><b>Task head<br>W, b</b><span class="s4-update-status">UPDATED</span>
+</div>
+<i>→</i>
+<div class="s4-update-loss">
+prediction<br>+ gold label<br><b>→ loss</b>
+</div>
+<div class="s4-gradient-to-head">
+← gradient to head
+</div>
+<div id="s4-backbone-gradient" class="s4-gradient-to-backbone">
+← gradient continues into the encoder
+</div>
+</div>
+<div id="s4-update-rule" class="s4-equation">
+Update θ, W and b using the task loss.
+</div>
+<p class="s1-takeaway" id="s4-update-takeaway">
+Pretrained describes the starting values—not a rule that those values must stay fixed.
+</p>
+<p class="s1-source">
+Schematic optimizer paths · full fine-tuning is the BERT paper’s main setup; frozen features are a distinct alternative (§5.3).
+</p>
+<aside class="notes">
+<p>TIME: 4 minutes. Ask which groups are eligible for updates before switching modes. Click full fine-tuning and trace the loss backward through the head into the encoder and its embedding table. All three parameter groups are eligible to update; this does not mean every scalar changes on every step (unused embedding rows may have zero gradients). The tokenizer is a fixed preprocessing rule, not optimized here. SGD would subtract learning rate times gradient; practical optimizers such as AdamW transform gradients differently but still update permitted parameters.</p>
+<p>Switch to frozen features. The encoder still performs its full forward computation and produces contextual vectors. Its parameters do not receive optimizer updates; only the new task head learns. Freezing is not removing layers or using static word embeddings. At evaluation on a fixed example, a frozen encoder’s representation is unchanged, while full fine-tuning can change that representation. Training may disable dropout for feature extraction; eval mode alone is not parameter freezing. No real optimizer runs in this browser control. This is a deterministic diagram control, not a live training run.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="ft-gradients" class="slide level2 ft-slide">
+<h2>One loss, two choices of trainable parameters</h2>
+<p class="ft-source">
+Task objective: annotated class y · head parameters φ = (W, b)
+</p>
+<div class="ft-gradient-rule">
+<p><span class="math display">\[\mathcal L(x,y)=-\log [\operatorname{softmax}(Wh+b)]_y,\qquad
+\nabla_h\mathcal L=W^\top(p-e_y)\]</span></p>
+</div>
+<div class="ft-two">
+<div>
+<p><span class="ft-label">FROZEN FEATURES</span></p>
+<p><span class="math display">\[\theta^{+}=\theta,\qquad
+\phi^{+}=\phi-\eta\nabla_{\phi}\mathcal L\]</span></p>
+<p>
+Only the new head φ = (W, b) is updated.
+</p>
+</div>
+<div>
+<p><span class="ft-label">FULL FINE-TUNING</span></p>
+<p><span class="math display">\[\theta^{+}=\theta-\eta\nabla_{\theta}\mathcal L,\qquad
+\phi^{+}=\phi-\eta\nabla_{\phi}\mathcal L\]</span></p>
+<p>
+The task loss can change the representation itself.
+</p>
+</div>
+</div>
+<p class="ft-takeaway">
+Freezing is an optimizer decision. The encoder still computes contextual states.
+</p>
+<p class="s1-source">
+Illustrative SGD update with learning rate η; practical BERT training commonly uses Adam-family optimizers. Here e_y is the one-hot target distribution; h is the contextual [CLS] state.
+</p>
+<aside class="notes">
+<p>TIME: 2 minutes. The plus superscript denotes after one update, not a positive class. Use φ to group the new head parameters. The same differentiable model can be trained with different parameter groups. In a frozen implementation, one can detach h and avoid constructing the encoder backward graph. The mathematical dependency remains; we simply do not update θ. The head weights mix the class-level errors into the hidden coordinates. Do not treat the negative logit gradient as a guarantee that every parameter must increase or decrease in that direction. Dropout makes training activations stochastic: fixed θ means the same deterministic representation only for fixed input and evaluation settings.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="ft-bridge" class="slide level2 ft-slide">
+<h2>Fine-tuning is one route to model reuse</h2>
+<p class="ft-source">
+“Uneven, yet moving.” → <strong>positive</strong>
+</p>
+<div class="ft-bridge-flow">
+<div>
+<span>PRETRAINED</span><strong>Encoder θ</strong>
+<p>
+Initialize from text training.
+</p>
+</div>
+<b aria-hidden="true">→</b>
+<div>
+<span>TASK-SPECIFIC</span><strong>Head W, b</strong>
+<p>
+Map one state to two labels.
+</p>
+</div>
+<b aria-hidden="true">→</b>
+<div>
+<span>SUPERVISED</span><strong>Loss from y</strong>
+<p>
+Update the head, optionally θ.
+</p>
+</div>
+</div>
+<div class="ft-output-map">
+<div>
+<span>THIS SECTION</span><strong>Task labels → parameter updates</strong>
+</div>
+<div>
+<span>NEXT QUESTION</span><strong>What changes with a pretrained decoder?</strong>
+</div>
+</div>
+<p class="ft-next">
+How did GPT evolve from a reusable decoder into a model that takes tasks through its input?
+</p>
+<p class="s1-source">
+Synthesis of the classification workflow. Schematic fine-tuning workflow. The next section follows GPT, GPT-2, and GPT-3; detailed token-label and QA applications are optional material.
+</p>
+<aside class="notes">
+<p>TIME: 3 minutes. Ask for the label source, new parameters, and trainable parameter choices in sentiment adaptation. This is the only worked application retained in the active session. The broad encoder task map already established other uses. Transition to the research trajectory: original GPT transfers a causal decoder, GPT-2 investigates larger-scale generation and zero-shot behavior, and GPT-3 systematizes in-context examples without gradient updates. Do not reteach the AR prediction objective already covered in Session 1. Continue into the GPT story.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="gt-trajectory" class="slide level2 stanford-source-slide">
+<h2>GPT: model and pretraining data</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-42.png" alt="GPT: model and pretraining data — original Stanford CS224N slide 44; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 44 (PDF p.&nbsp;42) · <a href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf">GPT paper</a>
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. Present the original slide in its original sequence; retain its examples and research evidence.</p>
+<p>Accessible text from source:</p>
+<p>Generative Pretrained Transformer (GPT) [Radford et al., 2018]</p>
+<p>2018’s GPT was a big success in pretraining a decoder! • Transformer decoder with 12 layers, 117M parameters. • 768-dimensional hidden states, 3072-dimensional feed-forward hidden layers. • Byte-pair encoding with 40,000 merges</p>
+<p>• Trained on BooksCorpus: over 7000 unique books. • Contains long spans of contiguous text, for learning long-distance dependencies.</p>
+<p>• The acronym “GPT” never showed up in the original paper; it could stand for “Generative PreTraining” or “Generative Pretrained Transformer”</p>
+<p>44</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-gpt-input" class="slide level2 stanford-source-slide">
+<h2>GPT: formatting inputs for fine-tuning</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-43.png" alt="GPT: formatting inputs for fine-tuning — original Stanford CS224N slide 45; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 45 (PDF p.&nbsp;43) · <a href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf">GPT paper</a>
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. This is the reference slide’s original NLI example, retained to explain GPT input formatting, not an additional application section. The classifier reads EXTRACT after both sentences.</p>
+<p>Accessible text from source:</p>
+<p>Generative Pretrained Transformer (GPT) [Radford et al., 2018] How do we format inputs to our decoder for finetuning tasks?</p>
+<p>Natural Language Inference: Label pairs of sentences as entailing/contradictory/neutral Premise: The man is in the doorway entailment Hypothesis: The person is near the door</p>
+<p>Radford et al., 2018 evaluate on natural language inference. Here’s roughly how the input was formatted, as a sequence of tokens for the decoder.</p>
+<p>[START] The man is in the doorway [DELIM] The person is near the door [EXTRACT]</p>
+<p>The linear classifier is applied to the representation of the [EXTRACT] token.</p>
+<p>45</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-gpt-results" class="slide level2 stanford-source-slide">
+<h2>GPT: published inference results</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-44.png" alt="GPT: published inference results — original Stanford CS224N slide 46; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 46 (PDF p.&nbsp;44) · <a href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf">GPT paper</a>
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. These are the original paper results reproduced by Stanford. Compare within columns; no new experimental results are claimed.</p>
+<p>Accessible text from source:</p>
+<p>Generative Pretrained Transformer (GPT) [Radford et al., 2018] GPT results on various natural language inference datasets.</p>
+<p>46</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-gpt2-generation" class="slide level2 stanford-source-slide">
+<h2>GPT-2: an actual generation</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-45.png" alt="GPT-2: an actual generation — original Stanford CS224N slide 47; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 47 (PDF p.&nbsp;45) · <a href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf">GPT-2 paper (2019)</a>
+</p>
+<p class="stanford-source-note">
+Date correction: the GPT-2 paper is from 2019.
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. Separate human-written prompt from model continuation. Ask what makes the continuation coherent, and why coherent generation does not establish factual truth.</p>
+<p>Accessible text from source:</p>
+<p>Increasingly convincing generations (GPT2) [Radford et al., 2018] We mentioned how pretrained decoders can be used in their capacities as language models. GPT-2, a larger version (1.5B) of GPT trained on more data, was shown to produce relatively convincing samples of natural language.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-gpt3" class="slide level2 stanford-source-slide">
+<h2>GPT-3: learning from context</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-46.png" alt="GPT-3: learning from context — original Stanford CS224N slide 48; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 48 (PDF p.&nbsp;46) · <a href="https://arxiv.org/abs/2005.14165">GPT-3 paper</a>
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. Present the original slide in its original sequence; retain its examples and research evidence.</p>
+<p>Accessible text from source:</p>
+<p>GPT-3, In-context learning, and very large models So far, we’ve interacted with pretrained models in two ways: • Sample from the distributions they define (maybe providing a prompt) • Fine-tune them on a task we care about, and take their predictions.</p>
+<p>Very large language models seem to perform some kind of learning without gradient steps simply from examples you provide within their contexts.</p>
+<p>GPT-3 is the canonical example of this. The largest T5 model had 11 billion parameters. GPT-3 has 175 billion parameters.</p>
+<p>48</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-gpt3-prompt" class="slide level2 stanford-source-slide">
+<h2>GPT-3: the translation prompt</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-47.png" alt="GPT-3: the translation prompt — original Stanford CS224N slide 49; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 49 (PDF p.&nbsp;47) · <a href="https://arxiv.org/abs/2005.14165">GPT-3 paper</a>
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. Present the original slide in its original sequence; retain its examples and research evidence.</p>
+<p>Accessible text from source:</p>
+<p>GPT-3, In-context learning, and very large models Very large language models seem to perform some kind of learning without gradient steps simply from examples you provide within their contexts.</p>
+<p>The in-context examples seem to specify the task to be performed, and the conditional distribution mocks performing the task to a certain extent. Input (prefix within a single Transformer decoder context): “ thanks -&gt; merci hello -&gt; bonjour mint -&gt; menthe otter -&gt; ” Output (conditional generations): loutre…” 49</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-gpt3-diagram" class="slide level2 stanford-source-slide">
+<h2>GPT-3: pretraining and in-context learning</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-48.png" alt="GPT-3: pretraining and in-context learning — original Stanford CS224N slide 50; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 50 (PDF p.&nbsp;48) · <a href="https://arxiv.org/abs/2005.14165">GPT-3 paper</a>
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. The horizontal arrow denotes parameter learning during pretraining; the vertical paths denote conditioning within a context. Do not imply gradient updates during in-context evaluation.</p>
+<p>Accessible text from source:</p>
+<p>GPT-3, In-context learning, and very large models Very large language models seem to perform some kind of learning without gradient steps simply from examples you provide within their contexts.</p>
+<p>50</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-scaling" class="slide level2 stanford-source-slide">
+<h2>Why scale? Scaling laws</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-49.png" alt="Why scale? Scaling laws — original Stanford CS224N slide 51; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 51 (PDF p.&nbsp;49) · <a href="https://arxiv.org/abs/2001.08361">Kaplan et al.&nbsp;(2020)</a>
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. Read the axes before interpreting the curves. These are empirical fits in the paper’s experimental regime, not universal laws.</p>
+<p>Accessible text from source:</p>
+<p>Why scale? Scaling laws</p>
+<p>• Empirical observation: scaling up models leads to reliable gains in perplexity</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-size-data" class="slide level2 stanford-source-slide">
+<h2>Model size and data tradeoffs</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-50.png" alt="Model size and data tradeoffs — original Stanford CS224N slide 52; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 52 (PDF p.&nbsp;50) · <a href="https://arxiv.org/abs/2001.08361">Kaplan et al.&nbsp;(2020)</a>
+</p>
+<p class="stanford-source-note">
+Historical Kaplan (2020) recommendation; compare with the later Chinchilla result.
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. The source says modern observation; date that claim to Kaplan et al.&nbsp;(2020). The following Chinchilla slide develops the later allocation result.</p>
+<p>Accessible text from source:</p>
+<p>Scaling can help identify model size – data tradeoffs</p>
+<p>• Modern observation: train a big model that’s not fully converged.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-architecture" class="slide level2 stanford-source-slide">
+<h2>Scaling and architecture decisions</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-51.png" alt="Scaling and architecture decisions — original Stanford CS224N slide 53; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 53 (PDF p.&nbsp;51) · <a href="https://arxiv.org/abs/2001.08361">Kaplan et al.&nbsp;(2020)</a>
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. Present the original slide in its original sequence; retain its examples and research evidence.</p>
+<p>Accessible text from source:</p>
+<p>Scaling laws for many other interesting architecture decisions</p>
+<p>• Predictable scaling helps us make intelligent decisions about architectures etc.</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-chinchilla" class="slide level2 stanford-source-slide">
+<h2>Compute efficiency: Chinchilla</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-52.png" alt="Compute efficiency: Chinchilla — original Stanford CS224N slide 54; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 54 (PDF p.&nbsp;52) · <a href="https://arxiv.org/abs/2203.15556">Hoffmann et al.&nbsp;(2022)</a>
+</p>
+<p class="stanford-source-note">
+Chinchilla vs Gopher: same training-compute budget, 70B vs 280B parameters, 4× the training tokens.
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. The parameter/token table alone is not a performance table. Hoffmann et al.&nbsp;support the performance comparison. Compare Chinchilla with Gopher at the same compute budget; not every model in this historical table has equal compute.</p>
+<p>Accessible text from source:</p>
+<p>Scaling Efficiency: how do we best use our compute GPT-3 was 175B parameters and trained on 300B tokens of text. Roughly, the cost of training a large transformer scales as parameters*tokens Did OpenAI strike the right parameter-token data to get the best model? No.</p>
+<pre><code> This 70B parameter model is better than the much larger other models!</code></pre>
+<p>54</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-outline" class="slide level2 stanford-source-slide">
+<h2>Transition: what does pretraining teach?</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-53.png" alt="Transition: what does pretraining teach? — original Stanford CS224N slide 55; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 55 (PDF p.&nbsp;53)
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. This is the original Stanford outline. Use it only as the transition to what pretraining teaches; do not suggest it is our course agenda.</p>
+<p>Accessible text from source:</p>
+<p>Outline 1. A brief note on subword modeling 2. Motivating model pretraining from word embeddings 3. Model pretraining three ways 1. Encoders 2. Encoder-Decoders 3. Decoders 4. What do we think pretraining is teaching?</p>
+<p>55</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-capabilities" class="slide level2 stanford-source-slide">
+<h2>What does pretraining teach?</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-54.png" alt="What does pretraining teach? — original Stanford CS224N slide 56; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 56 (PDF p.&nbsp;54)
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. Present the original slide in its original sequence; retain its examples and research evidence.</p>
+<p>Accessible text from source:</p>
+<p>What kinds of things does pretraining teach? There’s increasing evidence that pretrained models learn a wide variety of things about the statistical properties of language. Taking our examples from the start of class: • Stanford University is located in __________, California. [Trivia] • I put ___ fork down on the table. [syntax] • The woman walked across the street, checking for traffic over ___ shoulder. [coreference] • I went to the ocean to see the fish, turtles, seals, and _____. [lexical semantics/topic] • Overall, the value I got from the two hours watching it was the sum total of the popcorn and the drink. The movie was <strong><em>. [sentiment] • Iroh went into the kitchen to make some tea. Standing next to Iroh, Zuko pondered his destiny. Zuko left the </em></strong>_<strong>. [some reasoning – this is harder] • I was thinking about the sequence that goes 1, 1, 2, 3, 5, 8, 13, 21, </strong>__ [some basic arithmetic; they don’t learn the Fibonnaci sequence] • Models also learn – and can exacerbate racism, sexism, all manner of bad biases.</p>
+<p>56</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-memorization" class="slide level2 stanford-source-slide">
+<h2>Memorization and copyrighted material</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-55.png" alt="Memorization and copyrighted material — original Stanford CS224N slide 57; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 57 (PDF p.&nbsp;55)
+</p>
+<p class="stanford-source-note">
+Historical news screenshots from the supplied lecture; legal allegations are not findings.
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. These are historical screenshots, not a legal update. They motivate discussion of memorization; lawsuits themselves do not establish measured extraction behavior or legal conclusions.</p>
+<p>Accessible text from source:</p>
+<p>Sometimes it also memorizes copyrighted material</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
+</section>
+<section id="stanford-extraction" class="slide level2 stanford-source-slide">
+<h2>Training-data extraction and privacy</h2>
+<img class="stanford-source-image" src="images/stanford-pretraining/slide-56.png" alt="Training-data extraction and privacy — original Stanford CS224N slide 58; original examples and figures preserved.">
+<p class="stanford-source-credit">
+Stanford CS224N · supplied pretraining lecture · slide 58 (PDF p.&nbsp;56) · <a href="https://arxiv.org/abs/2012.07805">Carlini et al.&nbsp;(2021)</a>
+</p>
+<p class="stanford-source-note">
+Distinguish membership inference (was an example in training?) from extraction (recover training text).
+</p>
+<aside class="notes">
+<p>Original reference slide, reproduced directly from the instructor-supplied PDF. The source combines two concepts. Membership inference tests whether data was used in training; training-data extraction recovers text. Carlini et al.&nbsp;demonstrate extraction. Closing question: how do we turn a capable text predictor into a reliable instruction-following assistant?</p>
+<p>Accessible text from source:</p>
+<p>Sometimes it learns some things we don’t want.. • Membership inference lets you recover parts of the training data</p>
+<p>• Sometimes this training data is semi-private material from the web (addresses, emails)</p>
+<style type="text/css">
+        span.MJX_Assistive_MathML {
+          position:absolute!important;
+          clip: rect(1px, 1px, 1px, 1px);
+          padding: 1px 0 0 0!important;
+          border: 0!important;
+          height: 1px!important;
+          width: 1px!important;
+          overflow: hidden!important;
+          display:block!important;
+      }</style></aside>
 
 
 </section>
@@ -2495,6 +3616,21 @@ to open Session 2; it must not appear in the opening sequence. -->
       }
       if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', start, {once:true});
       else start();
+    })();
+    </script>
+    <script>
+    (() => {
+      const byId = id => document.getElementById(id);
+      const modeButtons = [...document.querySelectorAll('[data-s4-mode]')];
+      modeButtons.forEach(button => button.addEventListener('click', () => {
+        const full = button.dataset.s4Mode === 'full';
+        byId('s4-update-graph').dataset.mode = full ? 'full' : 'frozen';
+        modeButtons.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+        byId('s4-backbone-status').textContent = full ? 'UPDATED' : 'FROZEN';
+        byId('s4-backbone-gradient').textContent = full ? '← gradient continues into the encoder' : 'STOP: no encoder parameter updates';
+        byId('s4-update-rule').textContent = full ? 'Update θ, W and b using the task loss.' : 'Keep θ fixed; update only the new head W and b.';
+        byId('s4-update-takeaway').textContent = full ? 'Pretrained describes the starting values—not a rule that those values must stay fixed.' : 'The frozen reader still computes contextual states; the task head learns to use them.';
+      }));
     })();
     </script>
     <script id="quarto-html-after-body" type="application/javascript">

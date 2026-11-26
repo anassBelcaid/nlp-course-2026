@@ -1,0 +1,27 @@
+.reveal .sft-main-figure { display:block; width:100%; height:475px; object-fit:contain; margin:15px auto; }
+.reveal .sft-split { display:grid; grid-template-columns:1fr 1.2fr; gap:40px; align-items:center; }
+.reveal .sft-split p,.reveal .sft-split li { font-size:30px; line-height:1.38; }
+.reveal .sft-side-figure { width:100%; height:620px; object-fit:contain; margin:0; }
+.reveal .sft-token-row { display:grid; grid-template-columns:1.4fr 1fr; gap:28px; margin:35px 0; }
+.reveal .sft-token-row > div { background:#e2edf1; padding:28px; }
+.reveal .sft-token-row > div:last-child { background:#e8f1df; }
+.reveal .sft-token-row b { display:block; font-size:26px; margin-bottom:24px; }
+.reveal .sft-token-row span { font-size:33px; line-height:1.4; }
+.reveal .sft-table { width:100%; font-size:29px; margin:28px 0; }
+.reveal .sft-table td,.reveal .sft-table th { padding:13px 18px; }
+.reveal .sft-table th { background:#e2edf1; }
+.reveal .sft-slide .math.display { font-size:35px; }
+.reveal .sft-lessons { display:grid; gap:20px; margin:30px 0; }
+.reveal .sft-lessons > div { border-left:5px solid #0f7881; padding:14px 24px; background:#edf4f6; }
+.reveal .sft-lessons h3 { font-size:30px; margin:0 0 10px; }
+.reveal .sft-lessons p { font-size:28px; margin:0; }
+.reveal .sft-preference-flow { display:grid; grid-template-columns:.8fr 60px 1.5fr 60px 1fr; align-items:center; gap:20px; margin:45px 0; font-size:30px; }
+.reveal .sft-request,.reveal .sft-human { background:#17364a; color:white; padding:32px 20px; line-height:1.5; }
+.reveal .sft-candidates { display:grid; gap:24px; }
+.reveal .sft-candidates > div { background:#e2edf1; padding:24px; font-weight:bold; }
+.reveal .sft-candidates span { display:block; margin-top:12px; font-size:27px; font-weight:normal; }
+.reveal .sft-flow-arrow { color:#0f7881; font-size:48px; animation:sft-flow 2.5s infinite; animation-play-state:paused; }
+.reveal .present .sft-flow-arrow { animation-play-state:running; }
+@keyframes sft-flow { 0%,100% { transform:translateX(-5px); opacity:.4; } 50% { transform:translateX(5px); opacity:1; } }
+@media (prefers-reduced-motion:reduce) { .reveal .sft-flow-arrow { animation:none; } }
+@media print { .reveal .sft-flow-arrow { animation:none; } }

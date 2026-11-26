@@ -1,0 +1,52 @@
+.reveal .pref-pair { display:grid; grid-template-columns:1fr 1fr; gap:30px; margin:32px 0 20px; }
+.reveal .pref-pair > div { background:#edf4f6; border-top:4px solid #0f7881; padding:24px 28px; }
+.reveal .pref-pair h3 { font-size:29px; margin:0 0 22px; }
+.reveal .pref-pair p { font-size:31px; line-height:1.4; margin:0; }
+.reveal .pref-scores { display:grid; grid-template-columns:1fr 1fr; text-align:center; font-size:38px; margin:24px 0; }
+.reveal .pref-flow { display:grid; grid-template-columns:1fr 45px 1fr 45px 1fr; align-items:center; gap:20px; margin:35px 0; font-size:29px; }
+.reveal .pref-flow > div { background:#e2edf1; padding:28px 24px; line-height:1.35; text-align:center; }
+.reveal .pref-flow b { text-align:center; color:#0f7881; }
+.reveal .pref-direct { grid-template-columns:1fr 45px 1fr; }
+.reveal .pref-direct > div { background:#e8f1df; }
+.reveal .pref-rating { text-align:center; font-size:62px; color:#0f7881; margin:45px 0; }
+.reveal .pref-centered { text-align:center; }
+.reveal .pref-slide .math.display { font-size:32px; margin:28px 0; }
+.reveal .pref-equations .math.display { font-size:34px; }
+.reveal .pref-models { display:grid; grid-template-columns:1fr 1fr 1fr; gap:25px; margin:35px 0; }
+.reveal .pref-models > div { background:#edf4f6; padding:22px; }
+.reveal .pref-models h3 { font-size:27px; margin-bottom:20px; }
+.reveal .pref-models p { font-size:27px; line-height:1.4; }
+.reveal .pref-loop { display:grid; grid-template-columns:1fr 1fr 1fr; gap:30px; margin:50px 0 25px; }
+.reveal .pref-loop > div { background:#e2edf1; padding:30px; }
+.reveal .pref-loop b { font-size:32px; color:#0f7881; }
+.reveal .pref-loop p { font-size:30px; line-height:1.4; }
+.reveal .pref-return { text-align:center; padding:25px; font-size:32px; border-bottom:3px solid #0f7881; margin-bottom:35px; }
+.reveal .pref-split { display:grid; grid-template-columns:.85fr 1.4fr; gap:35px; align-items:center; }
+.reveal .pref-split p,.reveal .pref-split li { font-size:29px; line-height:1.4; }
+.reveal .pref-side-figure { display:block; width:100%; height:600px; object-fit:contain; margin:0; }
+.reveal .pref-callout { border-left:5px solid #0f7881; padding:30px; margin:35px 0; background:#edf4f6; font-size:34px; line-height:1.4; }
+.reveal .pref-table { width:100%; margin:30px 0; font-size:30px; }
+.reveal .pref-table th,.reveal .pref-table td { padding:20px; }
+.reveal .pref-table th { background:#e2edf1; }
+.reveal .pref-compare { table-layout:fixed; font-size:27px; }
+.reveal .pref-compare th:first-child { width:20%; }
+.reveal .pref-main-figure { display:block; width:100%; height:495px; object-fit:contain; margin:0 auto; }
+.reveal .pref-counts { display:flex; justify-content:space-around; gap:25px; font-size:27px; margin:28px 0; }
+.reveal .pref-counts strong { color:#0f7881; font-size:36px; }
+.reveal .pref-three-rows { display:grid; gap:24px; margin:35px 0; }
+.reveal .pref-three-rows > div { background:#edf4f6; padding:22px 28px; border-left:4px solid #0f7881; }
+.reveal .pref-three-rows h3 { font-size:30px; margin:0 0 14px; }
+.reveal .pref-three-rows p { font-size:28px; line-height:1.4; margin:0; }
+.reveal .pref-bridge { display:grid; grid-template-columns:1fr 50px 1.5fr 50px 1.1fr; gap:20px; align-items:center; margin:55px 0; font-size:29px; }
+.reveal .pref-bridge > div { padding:32px 24px; background:#17364a; color:white; line-height:1.5; }
+.reveal .pref-bridge > span { font-size:45px; color:#0f7881; animation:pref-flow 2.4s infinite; animation-play-state:paused; }
+.reveal .present .pref-bridge > span { animation-play-state:running; }
+@keyframes pref-flow { 0%,100% { opacity:.4; transform:translateX(-5px); } 50% { opacity:1; transform:translateX(5px); } }
+@media (prefers-reduced-motion:reduce) { .reveal .pref-bridge > span { animation:none; } }
+@media print { .reveal .pref-bridge > span { animation:none; } }
+
+.reveal .reward-video { display:block; width:100%; height:660px; max-width:100%; max-height:none; border:0; margin:12px auto; background:#10222c; }
+.reveal .reward-video-slide h2 { margin-bottom:16px; }
+.reveal .reward-video-slide > p { margin:14px 0; }
+.reveal .reward-video-slide .stanford-credit { margin:12px 0 0; }
+@media print { .reveal .reward-video { display:none; } }

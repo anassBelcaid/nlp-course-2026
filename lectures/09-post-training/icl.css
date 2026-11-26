@@ -1,0 +1,23 @@
+.reveal .stanford-slide h2 { font-size: 46px; color: #0f7881; margin-bottom: 26px; }
+.reveal .stanford-slide > p, .reveal .stanford-slide li { font-size: 31px; line-height: 1.35; }
+.reveal .stanford-slide li { margin: 22px 0; }
+.reveal .stanford-slide > p { margin: 24px 0; }
+.reveal .stanford-example { padding: 22px 28px; margin: 25px 0; background: #edf4f6; font-family: ui-monospace, monospace; font-size: 29px; line-height: 1.5; }
+.reveal .stanford-example em { color: #0f7881; }
+.reveal .stanford-slide .stanford-credit { font-size: 17px; color: #526774; margin: 18px 0 0; }
+.reveal .stanford-slide .stanford-setting { font-size: 21px; color: #526774; margin: 12px 0; }
+.reveal .stanford-figure { display: block; width: 100%; height: 590px; object-fit: contain; margin: 0 auto; background: white; }
+.reveal .stanford-table-wide { display: block; width: 100%; height: 150px; object-fit: contain; margin: 30px auto; }
+.reveal .stanford-table-small { display: block; width: 82%; height: 290px; object-fit: contain; margin: 20px auto; }
+.reveal .stanford-demo { display: block; height: 410px; width: 100%; object-fit: contain; margin: 16px auto; }
+.reveal .stanford-scale { display: flex; align-items: center; justify-content: space-around; gap: 35px; padding: 28px; margin: 25px 0; }
+.reveal .stanford-scale > div { background: #e2edf1; border-radius: 50%; width: 210px; height: 210px; display: flex; flex-direction: column; justify-content: center; text-align: center; font-size: 34px; }
+.reveal .stanford-scale strong { color: #0f7881; font-size: 43px; }
+.reveal .stanford-arithmetic { font-size: 43px; line-height: 1.65; }
+.reveal .stanford-pause { background: #f6efd9; border-left: 6px solid #d6a734; padding: 20px; font-size: 28px; }
+.reveal .stanford-bridge { display: grid; grid-template-columns: 1.2fr 50px 1.1fr 50px 1fr; gap: 22px; align-items: center; margin: 60px 0; font-size: 30px; }
+.reveal .stanford-tasks { display: grid; gap: 18px; }
+.reveal .stanford-tasks span { padding: 22px; background: #e2edf1; }
+.reveal .stanford-model { padding: 40px 25px; background: #17364a; color: white; line-height: 1.7; }
+.reveal .stanford-arrow { color: #0f7881; font-size: 48px; }
+.reveal .stanford-slide .stanford-question { font-size: 36px; color: #0f7881; margin-top: 40px; }
