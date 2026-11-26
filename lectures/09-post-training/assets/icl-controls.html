@@ -1,0 +1,48 @@
+<script>
+(() => {
+  const demoContainer = document.getElementById('icl-demonstrations');
+  if (!demoContainer) return;
+  const buttons = [...document.querySelectorAll('[data-shot]')];
+  const reverse = document.getElementById('icl-reverse');
+  const examples = [
+    ['The acting was wonderful.', 'Positive'],
+    ['The plot was tedious.', 'Negative'],
+    ['I loved the ending.', 'Positive']
+  ];
+  let count = 0;
+  let reversed = false;
+  const render = () => {
+    demoContainer.replaceChildren();
+    const selected = examples.slice(0, count);
+    if (reversed) selected.reverse();
+    for (const [review, label] of selected) {
+      const row = document.createElement('p');
+      row.className = 'icl-demonstration';
+      row.append(document.createTextNode('Review: ' + review), document.createElement('br'));
+      const answer = document.createElement('strong');
+      answer.textContent = 'Label: ' + label;
+      row.append(answer);
+      demoContainer.append(row);
+    }
+    buttons.forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.shot) === count)));
+    reverse.disabled = count < 2;
+    document.getElementById('icl-shot-count').textContent = count + (count === 1 ? ' demonstration' : ' demonstrations');
+    document.getElementById('icl-shot-explanation').textContent = count === 0
+      ? 'No solved examples precede the query.'
+      : count === 1 ? 'One worked review–label pair precedes the query.'
+      : 'Three worked pairs; ' + (reversed ? 'their order is reversed.' : 'the query is still unanswered.');
+  };
+  buttons.forEach(button => button.addEventListener('click', () => {
+    count = Number(button.dataset.shot); reversed = false; render();
+  }));
+  reverse.addEventListener('click', () => { reversed = !reversed; render(); });
+  document.querySelectorAll('.icl-controls button').forEach(button => button.addEventListener('keydown', event => {
+    if (['Enter', ' ', 'ArrowLeft', 'ArrowRight'].includes(event.key)) event.stopPropagation();
+  }));
+  let saved;
+  window.addEventListener('beforeprint', () => { saved = {count, reversed}; count = 3; reversed = false; render(); });
+  window.addEventListener('afterprint', () => { if (saved) { ({count, reversed} = saved); render(); } });
+  if (new URLSearchParams(window.location.search).has('print-pdf')) count = 3;
+  render();
+})();
+</script>

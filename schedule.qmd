@@ -166,8 +166,8 @@ The course has **ten teaching weeks** followed by **four weeks of student projec
 <tr class="era-modern era-start">
   <td>09</td>
   <td><span class="era-label">LLM systems</span></td>
-  <td><strong>Instruction Tuning and Efficient Adaptation</strong><br><span class="topic-detail">Instruction tuning, preference optimization, LoRA, adapters, and quantization</span></td>
-  <td><span class="resource-pending">Lecture</span> <span class="resource-pending">Notes</span></td>
+  <td><strong>Post-training Language Models</strong><br><span class="topic-detail">In-context learning, instruction tuning, DPO/RLHF, and open questions</span></td>
+  <td><a class="project-link" href="lectures/09-post-training/index.html">Lecture</a> <span class="resource-pending">Notes</span></td>
   <td><span class="link-pending">Coming soon</span></td>
   <td><a class="project-link" href="coding-projects.html">Project 05 · start</a></td>
 </tr>

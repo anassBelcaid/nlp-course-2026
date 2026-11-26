@@ -1,0 +1,227 @@
+## Language modeling ≠ assisting users {#sft .stanford-slide .sft-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-sft/page-36.png" alt="Prompt: Explain the moon landing to a six year old. GPT-3 continues with other explanation requests instead of answering.">
+<p>Predicting a plausible continuation does not necessarily satisfy the request.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=36">Stanford CS224N · Spring 2024 · slide 36</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., 2022</a>.</p>
+
+::: {.notes}
+Begin with Stanford’s original failure example. This is a historical GPT-3 completion, not a current live model output.
+:::
+
+## Language modeling ≠ assisting users {#sft-demonstration .stanford-slide .sft-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-sft/page-37.png" alt="A human demonstrates the desired response: a rocket carries astronauts to the moon, they explore and return with moon rocks.">
+<p><strong>Fine-tuning to the rescue:</strong> demonstrate the behavior we want.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=37">Stanford CS224N · Spring 2024 · slide 37</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., 2022</a>.</p>
+
+::: {.notes}
+The human response is a training demonstration, not the output of the fully trained InstructGPT system. Define instruction fine-tuning as supervised fine-tuning (SFT) on instruction–response examples.
+:::
+
+## Recall: the pretraining / fine-tuning paradigm {#sft-recall .stanford-slide .sft-slide }
+
+<p>Pretraining provides a useful <strong>parameter initialization</strong>.</p>
+<img class="stanford-figure" src="images/evidence/stanford-sft/page-38.png" alt="Pretrain a decoder on Iroh goes to make tasty tea; fine-tune it for sentiment classification.">
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=38">Stanford CS224N · Spring 2024 · slide 38</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Recall single-task fine-tuning before expanding it. The sentiment output is a schematic task-specific head, not the instruction tuning format used on the next slides.
+:::
+
+## Scaling up fine-tuning {#sft-many-tasks .stanford-slide .sft-slide }
+
+<p>From adapting to one task to adapting to <strong>many tasks</strong>.</p>
+<img class="stanford-figure" src="images/evidence/stanford-sft/page-39.png" alt="The same pretraining diagram, with the fine-tuning stage expanded to many tasks.">
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=39">Stanford CS224N · Spring 2024 · slide 39</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Keep Stanford’s progressive build. The key transition is task diversity, not merely more examples of one task. Berkeley CS288 slide 10 also distinguishes general-purpose post-training from single-task fine-tuning.
+:::
+
+## Instruction fine-tuning {#sft-pairs .stanford-slide .sft-slide }
+
+<p>Collect <strong>(instruction, output)</strong> pairs across many tasks; fine-tune the LM.</p>
+<img class="sft-main-figure" src="images/evidence/stanford-sft/page-40.png" alt="Instruction examples for factual QA and step-by-step arithmetic feed a shared language model; a held-out Hinton and Washington question tests generalization.">
+<p><strong>Evaluate on unseen tasks.</strong></p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=40">Stanford CS224N · Spring 2024 · slide 40</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2210.11416">Chung et al., 2022</a>.</p>
+
+::: {.notes}
+Preserve the original FLAN illustration: supervised training examples above the dashed boundary, held-out task below it. The illustration simplifies the training/test split; task-family separation matters when evaluating generalization.
+:::
+
+## What does SFT learn to predict? {#sft-loss-pause .stanford-slide .sft-slide }
+
+<p>One training example: instruction <strong>x</strong>, demonstrated response <strong>y</strong>.</p>
+<div class="sft-token-row"><div><b>Prompt x</b><span>Translate “hello” into French.</span></div><div><b>Response y</b><span>Bonjour &nbsp; &lt;EOS&gt;</span></div></div>
+<div class="stanford-pause"><strong>PAUSE</strong><p>Assume “Bonjour” and &lt;EOS&gt; are each one token. Which tokens should contribute to the SFT loss? What context predicts each one?</p></div>
+<p class="stanford-setting">Illustrative tokenization; a real tokenizer may split these strings differently.</p>
+
+<p class="stanford-credit">Berkeley CS288 · Spring 2026 · slide 17.</p>
+
+::: {.notes}
+Berkeley’s response-only loss, made inspectable with a two-token teaching example. No probabilities or measured model outputs are invented. Ask students to identify targets and context; the answer follows.
+:::
+
+## SFT: next-token prediction on the response {#sft-loss .stanford-slide .sft-slide }
+
+<div class="sft-token-row"><div><b>Prompt x · loss masked</b><span>Translate “hello” into French.</span></div><div><b>Response y · supervised targets</b><span>Bonjour &nbsp; &lt;EOS&gt;</span></div></div>
+<table class="sft-table"><thead><tr><th>Target</th><th>Visible context</th></tr></thead><tbody><tr><td>Bonjour</td><td>The prompt x</td></tr><tr><td>&lt;EOS&gt;</td><td>The prompt x + Bonjour</td></tr></tbody></table>
+
+$$\mathcal{L}_{\mathrm{SFT}}(\theta;x,y)=-\sum_{t=1}^{|y|}\log p_\theta(y_t\mid x,y_{<t})$$
+
+<p>The prompt provides context. The demonstrated response provides the targets.<br><strong>Gradient updates change the model’s weights.</strong></p>
+
+<p class="stanford-credit">Berkeley CS288 · Spring 2026 · slide 17.</p>
+
+::: {.notes}
+Teacher forcing: each response position receives the preceding gold response tokens. Theta denotes model parameters; y_<t is the response prefix; the sum covers response tokens including EOS in this illustration. Prompt masking removes direct prompt-token prediction losses; it does not stop gradients through contextual representations. This response-only formulation is the Berkeley setup, not a claim that all SFT pipelines always use identical masks.
+:::
+
+## Scaling the instruction data {#sft-data-scale .stanford-slide .sft-slide }
+
+<div class="sft-split"><div><p><strong>Data diversity and model scale</strong> matter.</p><p>Super-NaturalInstructions:</p><ul><li>Over <strong>1,600 tasks</strong>.</li><li>More than <strong>3 million examples</strong>.</li><li>Classification, tagging, rewriting, translation, QA…</li></ul><p><strong>How do we evaluate a model that does many tasks?</strong></p></div><img class="sft-side-figure" src="images/evidence/stanford-sft/page-41.png" alt="Super-NaturalInstructions task taxonomy showing translation, question answering, sentiment, extraction and many other task families."></div>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=41">Stanford CS224N · Spring 2024 · slide 41</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2204.07705">Wang et al., 2022</a>.</p>
+
+::: {.notes}
+Stanford playfully crosses out fine-tuning and asks pretraining? The intended point is diversity and scale, not that instruction tuning literally becomes pretraining.
+:::
+
+## Benchmarks for multitask LMs: MMLU {#sft-mmlu .stanford-slide .sft-slide }
+
+<div class="sft-split"><div><p><strong>Massive Multitask Language Understanding</strong></p><p>57 diverse, knowledge-intensive subjects.</p><p>Multiple-choice questions across science, humanities, social science, and professional knowledge.</p><p class="stanford-setting">Original benchmark-era comparison: GPT-3, UnifiedQA, random baseline. Accuracy ↑.</p></div><img class="sft-side-figure" src="images/evidence/stanford-sft/page-42.png" alt="Original MMLU per-subject accuracy comparison between GPT-3, UnifiedQA and random guessing."></div>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=42">Stanford CS224N · Spring 2024 · slide 42</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2009.03300">Hendrycks et al., 2021</a>.</p>
+
+::: {.notes}
+The figure shows an early benchmark-era comparison. Different model evaluation procedures are not a controlled SFT ablation; the role here is to introduce breadth of evaluation.
+:::
+
+## Some intuition: examples from MMLU {#sft-mmlu-examples .stanford-slide .sft-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-sft/page-43.png" alt="MMLU astronomy question about Type Ia supernovae and high-school biology question about directional selection; each has four options and answer A.">
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=43">Stanford CS224N · Spring 2024 · slide 43</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Use Stanford’s original astronomy and biology questions. These are benchmark items, not training demonstrations. The displayed answers are part of the source figure.
+:::
+
+## Progress on MMLU {#sft-mmlu-progress .stanford-slide .sft-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-sft/page-44.png" alt="Historical MMLU progress through early 2024, with model labels and reported scores.">
+<p>Rapid progress on challenging knowledge-intensive benchmarks.</p><p class="stanford-setting">Historical snapshot from Stanford’s 2024 lecture; model settings vary across points.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=44">Stanford CS224N · Spring 2024 · slide 44</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+This historical leaderboard plot is not a matched comparison isolating SFT, nor a current leaderboard. Do not attribute all gains to instruction tuning.
+:::
+
+## Benchmarks for multitask LMs: BIG-bench {#sft-bigbench .stanford-slide .sft-slide }
+
+<p><strong>200+ tasks</strong> spanning a wide range of language-model capabilities.</p>
+<img class="sft-main-figure" src="images/evidence/stanford-sft/page-45.png" alt="BIG-bench task word cloud: common sense, logical reasoning, reading comprehension, free response and programmatic tasks.">
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=45">Stanford CS224N · Spring 2024 · slide 45</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2206.04615">Srivastava et al., 2022</a>.</p>
+
+::: {.notes}
+Preserve the source lecture’s benchmark overview. BIG-bench is a collection of tasks, not a single homogeneous test.
+:::
+
+## BIG-bench: an unfamiliar task {#sft-bigbench-example .stanford-slide .sft-slide }
+
+<div class="sft-split"><div><p><strong>Kanji ASCII Art to Meaning</strong></p><p>A character is rendered as ASCII art. The model must infer its meaning.</p><p>Evaluation can test task formats far from ordinary question answering.</p></div><img class="sft-side-figure" src="images/evidence/stanford-sft/page-46.png" alt="Original BIG-bench Kanji ASCII Art to Meaning task description and example character."></div>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=46">Stanford CS224N · Spring 2024 · slide 46</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+This preserves Stanford’s specific example. BIG-bench benchmark repository: https://github.com/google/BIG-bench . No performance claim is implied by the example.
+:::
+
+## Instruction fine-tuning: FLAN-T5 {#sft-flan-results .stanford-slide .sft-slide }
+
+<p>T5: encoder–decoder pretraining with span corruption.<br><strong>FLAN-T5:</strong> instruction fine-tuning on approximately <strong>1,800 tasks</strong>.</p>
+<table class="sft-table"><thead><tr><th>Params</th><th>T5</th><th>Before</th><th>FLAN</th><th>Δ</th></tr></thead><tbody><tr><td>80M</td><td>Small</td><td>−9.2</td><td>−3.1</td><td>+6.1</td></tr><tr><td>250M</td><td>Base</td><td>−5.1</td><td>6.5</td><td>+11.6</td></tr><tr><td>780M</td><td>Large</td><td>−5.0</td><td>13.8</td><td>+18.8</td></tr><tr><td>3B</td><td>XL</td><td>−4.1</td><td>19.1</td><td>+23.2</td></tr><tr><td>11B</td><td>XXL</td><td>−2.9</td><td>23.7</td><td>+26.6</td></tr></tbody></table>
+<p class="stanford-setting">Stanford’s reported normalized BIG-bench + MMLU average; these values are not raw accuracy percentages.</p><p><strong>Larger models show larger gains in this comparison.</strong></p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=47">Stanford CS224N · Spring 2024 · slide 47</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2210.11416">Chung et al., 2022</a>.</p>
+
+::: {.notes}
+Table transcribed from Stanford slide 47. Corrected the source slide’s citation-year typos: T5 is Raffel et al. (2020), FLAN-T5 is Chung et al. (2022). Keep the normalized-score label; negative values do not mean negative accuracy. This is the source’s aggregate setting, not a new experiment.
+:::
+
+## Before instruction fine-tuning {#sft-before .stanford-slide .sft-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-sft/page-48.png" alt="Before instruction tuning: the reporter and chef pronoun-disambiguation prompt and the original T5 response.">
+<p class="stanford-setting">Same disambiguation prompt; original qualitative example reproduced from Stanford.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=48">Stanford CS224N · Spring 2024 · slide 48</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2210.11416">Chung et al., 2022</a>.</p>
+
+::: {.notes}
+Prompt asks which dishes “their” refers to: reporter, chef, or ambiguous. Before tuning, the model rewrites alternatives without choosing; after tuning, it selects C and explains ambiguity. A single illustration is not a benchmark score.
+:::
+
+## After instruction fine-tuning {#sft-after .stanford-slide .sft-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-sft/page-49.png" alt="After instruction tuning: the reporter and chef pronoun-disambiguation prompt and the original T5 response.">
+<p class="stanford-setting">Same disambiguation prompt; original qualitative example reproduced from Stanford.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=49">Stanford CS224N · Spring 2024 · slide 49</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2210.11416">Chung et al., 2022</a>.</p>
+
+::: {.notes}
+Prompt asks which dishes “their” refers to: reporter, chef, or ambiguous. Before tuning, the model rewrites alternatives without choosing; after tuning, it selects C and explains ambiguity. A single illustration is not a benchmark score.
+:::
+
+## A diversity of instruction-tuning datasets {#sft-dataset-landscape .stanford-slide .sft-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-sft/page-50.png" alt="Historical branching diagram of LLaMA-era models and instruction datasets, including Alpaca, Self-Instruct, OpenAssistant and related projects.">
+<p>The release of LLaMA spurred open-source efforts to create instruction-tuning data.</p><p class="stanford-setting">Historical ecosystem snapshot reproduced from Stanford’s 2024 lecture.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=50">Stanford CS224N · Spring 2024 · slide 50</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Use this as a historical map, not a current catalog or recommendation. Distinguish base model releases, generated data, and instruction-tuned descendants.
+:::
+
+## What have we learned about instruction data? {#sft-data-lessons .stanford-slide .sft-slide }
+
+<div class="sft-lessons"><div><h3>Synthetic demonstrations</h3><p>Alpaca used a stronger model to generate instruction-following examples.</p></div><div><h3>Careful curation</h3><p>LIMA fine-tuned a 65B LLaMA model on <strong>1,000 curated prompt–response pairs</strong>.</p></div><div><h3>Human contributions</h3><p>OpenAssistant explored crowdsourced assistant conversations.</p></div></div>
+<p><strong>Data quality and coverage matter alongside quantity.</strong></p>
+<p class="stanford-setting">These are different projects and settings—not a controlled comparison or a universal sample requirement.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=51">Stanford CS224N · Spring 2024 · slide 51</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2305.11206">LIMA · Zhou et al., 2023</a>.</p>
+
+::: {.notes}
+Preserve Stanford’s three lessons, but qualify “you don’t need many samples”: LIMA’s result depends on its pretrained model, curation and evaluation distribution. LIMA uses supervised learning without preference optimization. Alpaca: https://crfm.stanford.edu/2023/03/13/alpaca.html ; OpenAssistant: https://arxiv.org/abs/2304.07327 .
+:::
+
+## Limitations of instruction fine-tuning {#sft-limitations .stanford-slide .sft-slide }
+
+<p>Demonstrations across many tasks are expensive to collect.</p>
+<div class="stanford-example">Write me a story about a dog and her pet grasshopper.</div>
+<ul><li><strong>Many valid answers:</strong> creative generation has no single correct response.</li><li><strong>Token prediction ≠ answer quality:</strong> the loss has no explicit measure of how consequential an error is.</li><li><strong>Demonstrations can be imperfect:</strong> humans do not always write the best possible answer.</li></ul>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=53">Stanford CS224N · Spring 2024 · slide 53</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Preserve Stanford’s limitations, while making its equal-token-penalty claim precise: negative log-likelihood varies with assigned probability; the issue is that the objective does not explicitly weight semantic harm or overall user preference.
+:::
+
+## From demonstrations to preferences {#sft-bridge .stanford-slide .sft-slide }
+
+<p><strong>SFT:</strong> learn from demonstrated responses across tasks; update the weights.</p>
+<div class="sft-preference-flow"><div class="sft-request">One request</div><span class="sft-flow-arrow">→</span><div class="sft-candidates"><div>Answer A<br><span>Clear and helpful</span></div><div>Answer B<br><span>Plausible, but misses the request</span></div></div><span class="sft-flow-arrow">→</span><div class="sft-human">A person compares<br><strong>A or B?</strong></div></div>
+<p>SFT can generalize to unseen tasks, but imitating a demonstration does not directly optimize which answer people prefer.</p>
+<p class="stanford-question">Could it be easier to compare two answers than to write the ideal one?</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=54">Stanford CS224N · Spring 2024 · slide 54</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Synthesis and visual bridge only. The response labels illustrate possible qualities, not actual model outputs. Stop here before preference optimization, reward models, DPO or RLHF. The next section will explain how preferences become a learning signal.
+:::

@@ -1,0 +1,181 @@
+## Larger training runs {#training-scale .evidence-slide}
+
+<p class="example-lead">The scale of training changed dramatically.</p>
+<img class="compute-figure" src="images/evidence/training-compute.png" alt="Historical chart of estimated training computation for selected AI systems, on a logarithmic FLOP scale, from 1950 to 2022. Large language models appear near the upper right.">
+<p class="takeaway">More computation can improve prediction. Does it teach a model what a user wants?</p>
+<p class="source-line">Historical figure: The Economist (2022), reproduced in Stanford CS224N (2024), p. 2. Underlying research: <a href="https://arxiv.org/abs/2202.05924">Sevilla et al., 2022</a>.</p>
+
+::: {.notes}
+Follow Stanford's opening progression, without presenting a 2022 chart as a
+current frontier-model comparison. The vertical axis measures estimated
+training FLOPs, not parameter count, intelligence, or instruction-following.
+The systems are selected historical examples, not a controlled benchmark.
+The image is extracted without alteration from the 2024 Stanford deck, page 2.
+:::
+
+## More text, more training {#training-data .data-slide}
+
+<p class="example-lead">How many token presentations went into training?</p>
+<div class="token-comparison">
+<div><h3>GPT-3 · 2020</h3><strong>300 billion</strong><span>training tokens</span><div class="token-bar" style="--length:21.43%"></div><p>175 billion parameters</p></div>
+<div><h3>Chinchilla · 2022</h3><strong>1.4 trillion</strong><span>training tokens</span><div class="token-bar" style="--length:100%"></div><p>70 billion parameters</p></div>
+</div>
+<p class="takeaway">A smaller model can be trained on more text. Size and data are different choices.</p>
+<p class="source-line">Reported training settings, not a controlled performance comparison. <a href="https://arxiv.org/abs/2005.14165">Brown et al., 2020, Table 2.1</a>; <a href="https://arxiv.org/abs/2203.15556">Hoffmann et al., 2022</a>.</p>
+
+::: {.notes}
+This preserves Stanford page 3's point while using comparable quantities from
+the primary papers. Training tokens count token presentations, not necessarily
+distinct tokens in a unique corpus. Do not reproduce the source slide's 200B
+GPT-3 label as the training-token total: Brown et al. report 300B. Also avoid
+mixing the number of words in BERT's corpus with repeated training exposures.
+Bar lengths are linear and share the same scale. Different tokenizers and
+training recipes remain a limitation of cross-model comparisons.
+:::
+
+## What can predicting text require? {#pretraining-recap .completion-slide}
+
+<p class="example-lead">The same operation—complete the text—can draw on different kinds of knowledge.</p>
+<div class="completion-list">
+<div><span>Facts</span><p>Stanford University is in <em>_____</em>, California.</p></div>
+<div><span>Syntax</span><p>I put <em>_____</em> fork on the table.</p></div>
+<div><span>Reference</span><p>Maya checked the road before <em>_____</em> crossed.</p></div>
+<div><span>Sentiment</span><p>The popcorn was the only good part. The movie was <em>_____</em>.</p></div>
+<div><span>State tracking</span><p>Sam entered the kitchen. Sam left the <em>_____</em>.</p></div>
+</div>
+<p class="takeaway">A plausible continuation can require more than knowing which words often go together.</p>
+<p class="source-line">Classroom prompts adapted from Stanford CS224N (2024), p. 4. No model outputs or accuracy claims are shown.</p>
+
+::: {.notes}
+Ask students to suggest completions orally. Plausible answers include Palo Alto,
+the/a, she, bad/disappointing, and kitchen. Syntax and sentiment prompts admit
+multiple answers. These are teaching probes, not benchmark items with measured
+scores. The simplified state-tracking example is intentionally easy; it does
+not establish general reasoning. Stanford's list additionally includes topical
+completion and arithmetic; the arithmetic example follows separately here.
+:::
+
+## Whose prediction is the model completing? {#agent-beliefs .belief-slide}
+
+<p class="example-lead">A bowling ball and a leaf are dropped together in a vacuum.</p>
+<div class="belief-context">Keep the event fixed. Change only the description of the observer.</div>
+<div class="belief-pair">
+<div><h3>Pat is a physicist</h3><p>What does Pat expect?</p><div class="fragment prediction">Both objects fall at the same rate.</div></div>
+<div><h3>Pat has never seen this demonstration</h3><p>What does Pat expect?</p><div class="fragment prediction">The bowling ball reaches the ground first.</div></div>
+</div>
+<p class="takeaway">Representing a character’s belief is different from asserting that the belief is true.</p>
+<p class="source-line">Paraphrased published example: <a href="https://aclanthology.org/2022.findings-emnlp.423/">Andreas, 2022</a>, discussed in Stanford p. 5. GPT-3 text-davinci-002; greedy decoding.</p>
+
+::: {.notes}
+The two paraphrased continuations summarize the qualitative example, not a new
+model run. The second continuation describes a mistaken expectation; physics
+has not changed. The original model additionally corrects the misconception.
+Crucial qualification: Andreas's examples use text-davinci-002, an adapted GPT-3
+model. This is not a clean demonstration that pretraining alone produced the
+behavior. A single selected example also does not measure robust belief tracking.
+:::
+
+## From mathematical text to a task {#circle-pause .math-slide}
+
+<div class="pause-panel"><b>PAUSE · 30 SECONDS</b><p>Given the equation below, identify the circle’s center and radius.</p><p>Then explain the sign of the center’s x-coordinate.</p></div>
+
+<div class="large-equation" role="math" aria-label="x plus 2 squared plus y minus 3 squared equals 4 squared">(<i>x</i> + 2)<sup>2</sup> + (<i>y</i> − 3)<sup>2</sup> = 4<sup>2</sup></div>
+
+<p class="takeaway">What should a helpful answer contain beyond the next plausible sentence?</p>
+<p class="source-line">Same circle example as Stanford p. 6, which cites Khan Academy. Classroom calculation; no measured model output.</p>
+
+::: {.notes}
+Do not reveal the center, radius, reference form, or annotated graph on this
+prompt slide. Ask students to solve it first. Stanford's original slide shows
+mathematical prose and a graph; we separate the question from its explanation
+to make the intermediate reasoning inspectable.
+:::
+
+## An answer should expose the reasoning {#circle-solution .math-solution}
+
+<div class="math-layout">
+<div class="math-steps">
+<p class="step-label">Match the given equation to the standard form</p>
+<p class="equation-line">(<i>x</i> − <i>h</i>)<sup>2</sup> + (<i>y</i> − <i>k</i>)<sup>2</sup> = <i>r</i><sup>2</sup></p>
+<p class="equation-line">(<i>x</i> − (−2))<sup>2</sup> + (<i>y</i> − 3)<sup>2</sup> = 4<sup>2</sup></p>
+<p class="math-result">Center: <strong>(−2, 3)</strong><br>Radius: <strong>4</strong></p>
+</div>
+<div><img class="circle-figure" src="images/evidence/circle-example.png" alt="Coordinate grid with a circle centered at minus 2, 3 and radius 4, matching the given equation."></div>
+</div>
+<p class="takeaway">The “+2” is “−(−2)”: show the transformation, not just the final coordinates.</p>
+<p class="source-line">Worked classroom solution. Graph: Khan Academy, reproduced in Stanford CS224N (2024), p. 6.</p>
+
+::: {.notes}
+This is an instructor-worked solution, not a claim about an LLM's math accuracy.
+Point to the unchanged numerical values in the equation and graph. A response
+can look like an explanation while still getting a sign wrong; correctness and
+helpful presentation will need separate evaluation.
+:::
+
+## Code: a comment becomes an implementation {#code-example .code-slide}
+
+<p class="example-lead">A natural-language request can specify what the next code should do.</p>
+<img class="code-figure" src="images/evidence/copilot-sentiment.png" alt="Historical GitHub Copilot example: comments request sentiment classification with a web service. A TypeScript function sends text to a sentiment API, parses JSON, and returns whether its label equals pos.">
+<div class="code-route"><span>Read the request</span><b>→</b><span>Call a service</span><b>→</b><span>Interpret its output</span></div>
+<p class="takeaway">Plausible code still needs checking: API contract, error handling, and tests.</p>
+<p class="source-line">Historical Copilot illustration reproduced in Stanford CS224N (2024), p. 7; credited there to <a href="https://github.com/features/copilot">GitHub Copilot</a>. Not executed here.</p>
+
+::: {.notes}
+Use the actual screenshot shown by Stanford, not an invented claim of model
+performance. Inspect the comment, function signature, fetch call, response
+parsing, and Boolean return. The endpoint and API schema are historical;
+do not assume they work today. This product example does not isolate pretraining
+from the rest of the system and supplies no correctness benchmark.
+:::
+
+## Biomedical text: preserve what the study says {#biomedical-example .biomedical-slide}
+
+<p class="paper-label">Larnerd et al. · Journal of Neuroscience · 2023</p>
+<h3 class="paper-title">Rapid and Chronic Ethanol Tolerance Are Composed of Distinct Memory-Like States in Drosophila</h3>
+<div class="paper-summary"><b>Study in brief · instructor paraphrase</b><p>The researchers distinguish forms of ethanol tolerance in male fruit flies, with different persistence and underlying mechanisms.</p></div>
+<div class="reading-task"><b>A possible user request</b><p>“Explain this study to a first-year biology student. Make clear which organism was studied.”</p></div>
+<p class="takeaway">An accessible explanation must preserve the scope of the evidence.</p>
+<p class="source-line">Same paper as Stanford p. 8: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10039739/">Larnerd et al., 2023</a>. Research-text example, not an LLM evaluation.</p>
+
+::: {.notes}
+Stanford's “medicine” slide shows this paper's title and abstract. It is a
+biomedical research example, not a clinical trial or evidence of medical
+competence in a language model. Here the title is quoted and the study is
+paraphrased; the user request is an original classroom illustration. Do not
+present the paraphrase as a generated answer. Ask what could go wrong if a
+summary quietly generalized the fruit-fly findings to humans.
+:::
+
+## One assistant, several constraints {#assistant-example .assistant-slide}
+
+<div class="assistant-layout">
+<div class="menu-request"><p class="paper-label">THE USER’S TASK</p><h3>Plan a vegetarian dinner for six.</h3><p>Three courses.<br>A chocolate dessert.</p><div class="constraint-list"><span>✓ dietary constraint</span><span>✓ menu structure</span><span>✓ dessert preference</span><span>? quantities for six</span></div></div>
+<div><img class="menu-figure" src="images/evidence/bing-menu.png" alt="Historical Bing response offering vegetarian starters, mains, and chocolate desserts, with source markers; quantities for six diners are not specified."></div>
+</div>
+<p class="takeaway">Following a request means satisfying its constraints—not merely staying on topic.</p>
+<p class="source-line">Historical Microsoft Bing response reproduced in Stanford CS224N (2024), p. 9. A selected example, not a controlled comparison.</p>
+
+::: {.notes}
+The screenshot is the actual example in Stanford's deck. The request on the
+left is paraphrased. Inspect the starter, main, and dessert; then notice that
+serving quantities are not supplied. Citation markers are interface elements;
+we have not checked the linked recipes. An assistant may combine a post-trained
+model with retrieval and other tools. Do not attribute the entire product's
+behavior to one training stage. No live request was made to Bing.
+:::
+
+## From completing text to helping a user {#opening-bridge .bridge-slide}
+
+<div class="bridge-prompt"><span>COMPLETE A SENTENCE</span><p>Stanford University is located in <em>_____</em>.</p></div>
+<div class="bridge-connector" aria-hidden="true"><span>↓</span><b>What has to change?</b></div>
+<div class="bridge-goal"><span>FULFILL A REQUEST</span><p>Plan the dinner. Explain the equation.<br>Write the function. Clarify the paper.</p></div>
+<p class="takeaway">Predictive ability is a starting point. Useful behavior is another objective.</p>
+
+::: {.notes}
+Synthesis of the opening, corresponding to Stanford page 10. We saw varied
+text-based tasks, selected published examples, and product demonstrations—not
+a proof that every behavior follows from pretraining alone. Keep the central
+question open: what can we get by changing the prompt, and what requires
+changing model parameters? The next slide states the four-part plan and ends
+this review increment. No later teaching sections are included yet.
+:::

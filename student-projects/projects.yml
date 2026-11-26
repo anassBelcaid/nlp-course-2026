@@ -209,3 +209,20 @@
   thumbnail_alt: "GroundCheck pipeline: a scientific claim passes through BM25 retrieval to scientific abstracts and a verdict of Supported, Contradicted, or Not Enough Evidence."
   thumbnail_credit: ""
   status: "Proposal approved"
+
+- title: Detecting Prompt Injection and Harmful Requests with Reduced False Alarms
+  students:
+  - Zakaria Tahiri
+  - Yassir Adila
+  - Mohamed Channa
+  - Azaagag Aymane
+  description: This project aims to develop a model that detects prompt injection attempts
+    and harmful requests, with a separate prediction for each. We will fine-tune DistilBERT
+    and compare it with a TF-IDF baseline and existing detectors. We will investigate whether
+    training with harmless texts that look suspicious reduces false alarms, evaluating each
+    task separately and measuring prediction speed.
+  thumbnail: images/prompt-injection-harmful-requests.png
+  thumbnail_alt: A neural shield intercepts two red threat fragments while legitimate text
+    passes through. The title refers to prompt injection and harmful requests.
+  thumbnail_credit: AI-generated illustration created with OpenAI ChatGPT.
+  status: Proposal approved

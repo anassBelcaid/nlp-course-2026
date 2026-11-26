@@ -1,0 +1,62 @@
+## What’s next? Give the model access to evidence {#whats-next .stanford-slide .future-slide}
+
+<p class="future-label">FUTURE DIRECTIONS · A PREVIEW</p>
+<div class="future-request">“What does the latest course policy say about late submissions?”</div>
+<p>Instruction tuning teaches how to respond. It does not provide a document the model has never seen.</p>
+
+<div class="future-flow"><div><b>Retrieve</b><span>Find relevant passages in the course documents</span></div><span class="future-arrow">→</span><div><b>Augment</b><span>Add those passages to the question</span></div><span class="future-arrow">→</span><div><b>Generate</b><span>Answer using the evidence and identify the source</span></div></div>
+
+<p><strong>Retrieval-Augmented Generation (RAG):</strong> bring external information into the model’s context.</p>
+<p class="stanford-question">What if the retrieved evidence is missing, outdated, or wrong?</p>
+<p class="stanford-credit">Illustrative course-assistant request · Foundational reading: <a href="https://arxiv.org/abs/2005.11401">Lewis et al., 2020 · Retrieval-Augmented Generation</a>.</p>
+
+::: {.notes}
+This is a future-topic preview, not a full RAG lecture or a commitment to teach it this academic year. The instructor may develop a dedicated lecture in a later offering.
+
+Start from the concrete request. No actual course policy or deadline is asserted. Retrieval supplies information at inference time; it is not itself an update to the language model's weights. The original Lewis et al. research also trains retrieval/generation components: this simplified system diagram does not claim that all RAG systems are entirely training-free. Source attribution is a system design goal, not an automatic correctness guarantee.
+
+Do not teach indexing, embeddings, chunking, reranking, or retrieval metrics here. Some current student projects already explore related questions.
+:::
+
+## What’s next? From answering to acting {#agentic-ai .stanford-slide .future-slide}
+
+<p class="future-label">AGENTIC AI · A PREVIEW</p>
+<div class="future-request">“Find two relevant papers, compare their datasets, and check the reported improvement.”</div>
+
+<div class="future-flow"><div><b>Choose an action</b><span>Search, open a paper, or use a calculator</span></div><span class="future-arrow">→</span><div><b>Use a tool</b><span>Execute the selected operation</span></div><span class="future-arrow">→</span><div><b>Observe</b><span>Read the result and decide what comes next</span></div></div>
+<div class="future-loop">↶ &nbsp; Use the observation to choose the next action—or stop</div>
+
+<p><strong>An agentic system</strong> lets the model select actions over multiple steps toward a goal.</p>
+<p class="stanford-question">How does it know when it has enough evidence to stop?</p>
+<p class="stanford-credit">Illustrative research-assistant task · One foundational approach: <a href="https://arxiv.org/abs/2210.03629">Yao et al., 2023 · ReAct</a>.</p>
+
+::: {.notes}
+Keep this conceptual. ReAct is one influential approach, not a definition of every agent architecture. Distinguish answering in text from selecting tool actions whose observations influence subsequent choices. A fixed tool pipeline need not be agentic; autonomy varies across systems.
+
+The example does not execute a search or make any claim about a particular paper. A calculator could check an absolute or relative improvement once the paper's numbers and metric are known. Leave tool interfaces, planning, memory, stopping policies, evaluation, and action permissions to a future dedicated lecture.
+
+RAG and agents can be combined: retrieval may be one tool an agent chooses to use.
+:::
+
+## Beyond a trained model: a grounded, acting system {#future-directions .stanford-slide .future-slide}
+
+<div class="future-system">
+<div class="future-foundation"><b>What we built today</b><span>Prompting · SFT · RLHF / DPO</span><strong>A model that follows requests</strong></div>
+<div class="future-branches">
+<div><b>RAG · access to evidence</b><span>Documents → retrieved context → answer</span></div>
+<div><b>Agentic AI · interaction with tools</b><span>Action → observation → next decision</span></div>
+</div>
+<div class="future-system-result"><b>A larger system</b><span>Retrieve when needed, act when appropriate, and check the result.</span></div>
+</div>
+
+<p class="future-scope">Topics for future lectures or independent exploration—possibly a future course offering.</p>
+<p class="stanford-question">When should an assistant answer, retrieve more evidence, or take an action?</p>
+<p class="stanford-credit">Further reading: <a href="https://arxiv.org/abs/2005.11401">RAG · Lewis et al.</a> · <a href="https://arxiv.org/abs/2210.03629">ReAct · Yao et al.</a></p>
+
+::: {.notes}
+End the lecture here. This closing roadmap replaces Stanford's original future-work topics at the instructor's request. It previews the structure of possible future lectures without promising coverage this year or next year.
+
+Synthesis: post-training changes behavior; retrieval supplies external evidence; agentic control connects actions to observations. These capabilities complement one another, and none guarantees reliability alone. The animated branches indicate information entering the larger system, not additional parameter updates.
+
+Do not add scheduled course sessions, assignments, or full RAG/agent tutorials. Leave the final question open.
+:::

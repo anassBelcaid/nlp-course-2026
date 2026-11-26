@@ -1,0 +1,63 @@
+source_deck:
+  title: "Stanford CS224N Spring 2024, Lecture 10: Prompting, Instruction Finetuning, and DPO/RLHF"
+  presenter: "Archit Sharma; based on slides from Jesse Mu"
+  url: "https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf"
+  extraction: "Embedded images extracted with pdfimages; no visual alterations. Page numbers are PDF pages."
+assets:
+  - file: training-compute.png
+    page: 2
+    credit: "The Economist, 2022; based on Sevilla et al. and Our World in Data"
+    primary_research: "https://arxiv.org/abs/2202.05924"
+  - file: circle-example.png
+    page: 6
+    credit: "Khan Academy, as reproduced in Stanford's slides"
+  - file: copilot-sentiment.png
+    page: 7
+    credit: "GitHub Copilot, historical illustration reproduced in Stanford's slides"
+    source: "https://github.com/features/copilot"
+  - file: bing-menu.png
+    page: 9
+    credit: "Microsoft Bing, historical response reproduced in Stanford's slides"
+  - file: gpt3-word-manipulation.png
+    page: 23
+    credit: "Brown et al., 2020, Figure 3.11; reproduced in Stanford CS224N Spring 2024"
+    primary_research: "https://arxiv.org/html/2005.14165v4#S3.SS9.SSS2"
+    setting: "GPT-3 family; synthetic word-manipulation tasks; K=100 demonstrations; accuracy in percent"
+
+  - directory: stanford-icl
+    pages: "13–33"
+    credit: "Stanford CS224N Spring 2024, Archit Sharma / Jesse Mu; original research figures credited on their source slides"
+    extraction: "Composite figures cropped from source PDF page renders; original labels and results retained. Native slide text adapted separately."
+    primary_research:
+      - "https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf"
+      - "https://arxiv.org/abs/2005.14165"
+      - "https://arxiv.org/abs/2201.11903"
+      - "https://arxiv.org/abs/2205.11916"
+      - "https://arxiv.org/abs/2211.01910"
+
+  - directory: stanford-sft
+    pages: "36–54"
+    credit: "Stanford CS224N Spring 2024, Archit Sharma / Jesse Mu; source research credited on each adapted slide"
+    extraction: "Cropped original page figures at 1600px; page-41 taxonomy extracted directly with pdfimages; native editable headings, explanatory text, and FLAN table. Historical comparisons retain their source setting."
+    primary_research:
+      - "https://arxiv.org/abs/2203.02155"
+      - "https://arxiv.org/abs/2210.11416"
+      - "https://arxiv.org/abs/2204.07705"
+      - "https://arxiv.org/abs/2009.03300"
+      - "https://arxiv.org/abs/2206.04615"
+      - "https://arxiv.org/abs/2305.11206"
+    supplement: "Berkeley CS288 Spring 2026, slide 17: response-only SFT loss; instructor-authored token-mask example."
+
+  - directory: preferences
+    pages: "56–88"
+    credit: "Stanford CS224N Spring 2024, Archit Sharma / Jesse Mu; primary studies linked on adapted slides"
+    extraction: "Embedded original figures extracted with pdfimages; compound examples cropped from 1600px PDF renders. Equations and explanatory text rebuilt natively."
+    primary_research:
+      - "https://arxiv.org/abs/2305.18290"
+      - "https://arxiv.org/abs/2009.01325"
+      - "https://arxiv.org/abs/2203.02155"
+      - "https://arxiv.org/abs/2307.04964"
+      - "https://arxiv.org/abs/2305.14325"
+      - "https://arxiv.org/abs/2303.17548"
+    supplement: "Berkeley CS288 Spring 2026: reward modeling, fixed SFT reference, policy sampling, dataset sizes and annotator representation."
+    instructor_addition: "Two-slide DPO calculation uses explicitly illustrative whole-response probabilities, beta=1 and natural logarithms."

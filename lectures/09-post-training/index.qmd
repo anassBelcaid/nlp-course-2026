@@ -1,0 +1,116 @@
+---
+title: "Post-training Language Models"
+subtitle: "From predicting text to following instructions"
+author: "Dr. A. Belcaid · CS 351"
+description: "In-context learning, supervised instruction fine-tuning, RLHF and DPO, with a closing preview of RAG and agentic AI."
+image: images/posttraining-overview.png
+title-slide-attributes:
+  data-visibility: hidden
+format:
+  revealjs:
+    theme: [default, theme.scss]
+    css: [slides.css, icl.css, sft.css, preferences.css, future.css]
+    slide-number: c/t
+    progress: true
+    controls: true
+    transition: fade
+    width: 1440
+    height: 900
+    margin: 0.06
+    center: false
+    auto-stretch: false
+    footer: "CS 351 · Post-training Language Models"
+execute:
+  enabled: false
+---
+
+## Post-training Language Models {.opening-title}
+
+<p class="lecture-kicker">LECTURE 09</p>
+<p class="opening-subtitle">From predicting text<br>to following instructions.</p>
+<div class="opening-route"><span>PROMPTS</span><span>DEMONSTRATIONS</span><span>PREFERENCES</span></div>
+<p class="opening-author">Dr. A. Belcaid · CS 351 · 2026–2027</p>
+
+::: {.notes}
+Lecture developed incrementally with the instructor. The closing section previews future topics.
+
+Opening sequence follows Archit Sharma’s Stanford CS224N Spring 2024 lecture,
+PDF pages 2–11. The original overview is retained after our title, and the circle
+exercise is separated into prompt and solution slides.
+
+https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf
+
+Other base lectures supplied by the instructor:
+
+- UC Berkeley, CS 288 Spring 2026, Post-training, 58 PDF pages:
+  tmp/CS288_sp26_10_Posttraining.pdf.
+- Stanford, CS224N/Ling284, Diyi Yang, Lecture 7: Post-training, 64 PDF pages:
+  tmp/7e808cef-6438-4157-84d3-cd5c674c5cc7.pdf.
+
+Use these as complementary teaching references, not as evidence for current
+claims about which algorithms all contemporary models use. Research figures
+and quantitative claims in later sections should cite the original papers.
+:::
+
+## From a base model to an assistant {#overview .overview-slide}
+
+![](images/posttraining-overview.png){.overview-image fig-alt="A pretrained model receives instruction examples, then branches into reward-based feedback and direct preference optimization. Both routes lead toward an assistant whose behavior must be evaluated."}
+
+<div class="overview-labels">
+<div><b>1 · Prompt</b><span>Try the model with fixed weights</span></div>
+<div><b>2 · Demonstrate</b><span>Instruction fine-tuning</span></div>
+<div><b>3 · Compare</b><span>DPO or RLHF</span></div>
+<div><b>4 · Question</b><span>Limits, RAG, and agentic AI</span></div>
+</div>
+<p class="overview-caption">Conceptual map · RLHF and DPO are alternative routes; preference does not guarantee truth.</p>
+
+::: {.notes}
+Orient the class before introducing details: start from pretrained weights,
+learn from demonstrations, then learn from comparisons. Reward-model-based RLHF
+and direct preference optimization are different ways to use preference data.
+Evaluation is required throughout, not just once at the end.
+
+The illustration is an original schematic, not a measured result.
+:::
+
+<!-- Opening examples: equations rendered with native superscripts. -->
+
+{{< include _opening-examples.qmd >}}
+
+## From language models to assistants {#contents .contents-slide .four-part-plan}
+
+<p class="contents-lead">Four ways to organize the journey—following Stanford’s lecture plan.</p>
+<div class="lecture-agenda">
+<div><b>01</b><div class="agenda-copy"><h3>Zero-shot and few-shot in-context learning</h3><p>Specify the task through the prompt, with or without examples.</p></div></div>
+<div><b>02</b><div class="agenda-copy"><h3>Instruction fine-tuning</h3><p>Train on demonstrations of how to respond to requests.</p></div></div>
+<div><b>03</b><div class="agenda-copy"><h3>Optimizing for human preferences</h3><p>Learn which answers people prefer: DPO and RLHF.</p></div></div>
+<div><b>04</b><div class="agenda-copy"><h3>What’s next?</h3><p>Look ahead to RAG and agentic AI as future topics.</p></div></div>
+</div>
+<p class="next-question">First: how much can we change behavior without changing the model’s weights?</p>
+<p class="source-line">Four-part plan: <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=11">Stanford CS224N · Archit Sharma · Spring 2024 · p. 11</a>.</p>
+
+::: {.notes}
+The opening leads into Part 1 below. Preserve the four elements of
+Stanford's plan: zero-/few-shot in-context learning; instruction fine-tuning;
+optimizing for human preferences (DPO/RLHF); what's next? In-context learning
+changes the context, not the weights. It belongs in this journey as the first
+approach to eliciting behavior, not as a parameter-update method.
+
+Parts 1–3 follow the source lectures. Part 4 is a brief instructor-requested preview of RAG and agentic AI, with no promise of additional sessions this year.
+:::
+
+<!-- Part 1: follows Stanford Spring 2024 slides 13–33; Berkeley synthesis. -->
+
+{{< include _in-context-learning.qmd >}}
+
+<!-- Part 2: Stanford Spring 2024 slides 36–54; Berkeley response-only loss. -->
+
+{{< include _instruction-tuning.qmd >}}
+
+<!-- Part 3: Stanford Spring 2024 PDF pages 56–88; Berkeley clarifications. -->
+
+{{< include _preference-optimization.qmd >}}
+
+<!-- Closing preview only: possible future lectures, not scheduled sessions. -->
+
+{{< include _whats-next.qmd >}}

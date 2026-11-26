@@ -1,0 +1,22 @@
+.reveal .future-slide .future-label { font-size:22px; color:#0f7881; letter-spacing:.07em; margin:12px 0 22px; }
+.reveal .future-request { background:#edf4f6; border-left:5px solid #0f7881; padding:24px 30px; font-size:33px; line-height:1.35; margin:20px 0; }
+.reveal .future-flow { display:grid; grid-template-columns:1fr 45px 1fr 45px 1fr; gap:18px; align-items:center; margin:30px 0; }
+.reveal .future-flow > div { background:#e2edf1; padding:26px; min-height:180px; }
+.reveal .future-flow b { display:block; font-size:30px; color:#0f7881; margin-bottom:20px; }
+.reveal .future-flow div span { display:block; font-size:28px; line-height:1.4; }
+.reveal .future-arrow { color:#0f7881; font-size:44px; }
+.reveal .future-loop { font-size:28px; text-align:center; border-bottom:3px solid #0f7881; padding:10px 0 22px; margin:0 0 25px; }
+.reveal .future-slide .stanford-question { font-size:34px; margin:25px 0; }
+.reveal .future-system { display:grid; grid-template-columns:1fr 1.25fr 1fr; gap:35px; align-items:center; margin:65px 0 50px; }
+.reveal .future-foundation,.reveal .future-system-result { background:#17364a; color:white; padding:35px 28px; line-height:1.5; }
+.reveal .future-system b { display:block; font-size:30px; margin-bottom:24px; }
+.reveal .future-system span { display:block; font-size:28px; line-height:1.45; }
+.reveal .future-foundation strong { display:block; font-size:30px; margin-top:30px; color:#e7c86a; }
+.reveal .future-branches { display:grid; gap:35px; }
+.reveal .future-branches > div { padding:28px; background:#e2edf1; position:relative; }
+.reveal .future-branches > div::after { content:"→"; position:absolute; right:-30px; top:45%; color:#0f7881; font-size:34px; animation:future-flow 2.5s infinite; animation-play-state:paused; }
+.reveal .present .future-branches > div::after { animation-play-state:running; }
+.reveal .future-slide .future-scope { font-size:25px; color:#526774; margin:25px 0; }
+@keyframes future-flow { 0%,100% { opacity:.25; transform:translateX(-4px); } 50% { opacity:1; transform:translateX(4px); } }
+@media (prefers-reduced-motion:reduce) { .reveal .future-branches > div::after { animation:none; } }
+@media print { .reveal .future-branches > div::after { animation:none; } }

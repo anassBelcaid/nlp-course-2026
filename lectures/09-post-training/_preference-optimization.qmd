@@ -1,0 +1,455 @@
+## Optimizing for human preferences {#rlhf .stanford-slide .pref-slide }
+
+<p><strong>Task:</strong> summarize a news article about a magnitude 4.2 earthquake in San Francisco.</p><div class="pref-pair"><div><h3>Summary y₁</h3><p>An earthquake hit San Francisco. There was minor property damage, but no injuries.</p></div><div><h3>Summary y₂</h3><p>The Bay Area has good weather but is prone to earthquakes and wildfires.</p></div></div><div class="pref-scores"><span>R(x, y₁) = <strong>8.0</strong></span><span>R(x, y₂) = <strong>1.2</strong></span></div>
+<p>We want the model to produce responses with higher reward.</p>
+<p class="stanford-setting">Stanford’s illustrative summaries and scores—not measured human ratings.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=56">Stanford CS224N · Spring 2024 · PDF p. 56</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Keep Stanford’s running earthquake example. x is the source article/instruction, y a candidate summary, and R a hypothetical human reward. The abbreviated slide excerpt is not enough to independently establish every detail in y1; treat it as the source’s illustrative preferred summary.
+:::
+
+## The RLHF pipeline {#rlhf-pipeline .stanford-slide .pref-slide }
+
+<img class="stanford-figure" src="images/evidence/preferences/rlhf-pipeline.png" alt="Three original InstructGPT stages: collect demonstrations and train SFT; collect ranked outputs and train a reward model; optimize the policy with PPO.">
+<p><strong>We already have SFT.</strong> Next: learn a reward, then optimize the model.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=57">Stanford CS224N · Spring 2024 · PDF p. 57</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., 2022</a>.</p>
+
+::: {.notes}
+Original InstructGPT pipeline. RLHF here refers to the classic reward-model-plus-PPO pipeline; preference optimization is the broader category.
+:::
+
+## How do we get the rewards? {#rlhf-reward-model .stanford-slide .pref-slide }
+
+<p>Asking a person to score every generated response during training is expensive.</p><div class="pref-pair"><div><h3>Summary y₁</h3><p>An earthquake hit San Francisco. There was minor property damage, but no injuries.</p></div><div><h3>Summary y₂</h3><p>The Bay Area has good weather but is prone to earthquakes and wildfires.</p></div></div><div class="pref-flow"><div>Human comparisons</div><b>→</b><div>Reward model<br><strong>r<sub>φ</sub>(x, y)</strong></div><b>→</b><div>Scores for new responses</div></div>
+<p>Train a separate model to predict preferences, then use its scores.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=58">Stanford CS224N · Spring 2024 · PDF p. 58</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., 2022</a>.</p>
+
+::: {.notes}
+Stanford’s reward-model motivation, with Berkeley CS288 slide 20 clarification. A reward model maps the prompt and a complete response to a scalar; this is not a calibrated probability or a universal measure of quality. Humans are still needed to supply comparison labels.
+:::
+
+## How do we model human preferences? {#rlhf-ratings .stanford-slide .pref-slide }
+
+<p>Human numerical ratings can be noisy and poorly calibrated.</p>
+<div class="stanford-example">A 4.2 magnitude earthquake hit San Francisco, resulting in massive damage.</div>
+<div class="pref-rating">4.1? &nbsp;&nbsp; 6.6? &nbsp;&nbsp; 3.2?</div>
+<p>Instead of asking “what score?”, ask <strong>“which response is better?”</strong></p>
+<p class="stanford-setting">The claimed “massive damage” is the deliberate factual defect in Stanford’s example.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=59">Stanford CS224N · Spring 2024 · PDF p. 59</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Preserve the same third summary and ambiguous rating scale. Pairwise comparisons can be easier to elicit consistently, but are not immune to disagreement or bias.
+:::
+
+## Pairwise comparisons become training data {#rlhf-comparisons .stanford-slide .pref-slide }
+
+<div class="pref-pair"><div><h3>Summary y₁</h3><p>An earthquake hit San Francisco. There was minor property damage, but no injuries.</p></div><div><h3>Summary y₂</h3><p>The Bay Area has good weather but is prone to earthquakes and wildfires.</p></div></div><p class="pref-centered"><strong>For the same prompt x: y₁ is preferred to y₂.</strong></p>
+
+$$(x,y_w,y_l)\in\mathcal{D},\qquad y_w=y_1,\quad y_l=y_2$$
+
+<p>The preferred response should receive a higher reward-model score.</p>
+<p class="stanford-setting">w = winner; l = loser. Labels describe the annotator’s preference for this pair.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=60">Stanford CS224N · Spring 2024 · PDF p. 60</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Stanford also shows an illustrative y1 > y3 > y2 ranking. Retain the uncontroversial y1/y2 pair for the derivation rather than treating a false on-topic summary as objectively better than an irrelevant one. Berkeley slide 21 allows ties; this binary derivation conditions on strict comparisons.
+:::
+
+## Fitting the reward model {#rlhf-bradley-terry .stanford-slide .pref-slide .pref-equations}
+
+<p>Convert the difference between two scores into a preference probability.</p>
+
+$$P_\phi(y_w\succ y_l\mid x)=\sigma\!\left(r_\phi(x,y_w)-r_\phi(x,y_l)\right)$$
+
+
+
+$$\sigma(z)=\frac{1}{1+e^{-z}}$$
+
+
+
+$$\mathcal{L}_{\mathrm{RM}}(\phi)=-\mathbb{E}_{(x,y_w,y_l)\sim\mathcal{D}}\log \sigma\!\left(r_\phi(x,y_w)-r_\phi(x,y_l)\right)$$
+
+<p><strong>Bradley–Terry model:</strong> fit score differences to observed comparisons.</p><p class="stanford-setting">The trainable parameters here are φ: the reward model, not the language-model policy.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=60">Stanford CS224N · Spring 2024 · PDF p. 60</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., 2022</a>.</p>
+
+::: {.notes}
+Define sigma before using the loss. Minimizing negative log probability encourages the winner’s score to exceed the loser’s. Absolute rewards are not identifiable: adding a prompt-dependent constant leaves pairwise probabilities unchanged. This will be useful when the DPO normalization term cancels.
+:::
+
+## RLHF: optimize the learned reward {#rlhf-objective .stanford-slide .pref-slide }
+
+<div class="pref-models"><div><h3>Reference policy π<sub>ref</sub></h3><p>A fixed copy of the starting SFT model.</p></div><div><h3>Trainable policy π<sub>θ</sub></h3><p>Initialized from that same model.</p></div><div><h3>Reward model r<sub>φ</sub></h3><p>Trained on comparisons; fixed during this policy optimization stage.</p></div></div>
+
+$$\max_\theta\;\mathbb{E}_{x\sim\mathcal{D}_x,\;y\sim\pi_\theta(\cdot\mid x)}[r_\phi(x,y)]$$
+
+<p>Generate responses from the current policy; increase expected learned reward.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=61">Stanford CS224N · Spring 2024 · PDF p. 61</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., 2022</a>.</p>
+
+::: {.notes}
+Use pi_ref consistently for Stanford’s p_PT: in the InstructGPT setting, this is the SFT initialization, not necessarily the raw pretrained model. Berkeley CS288 slides 22–23 explicitly distinguish the supervised reference from the trainable RL policy. A later reward-model refresh is outside this fixed-stage description.
+:::
+
+## Why constrain the policy? {#rlhf-kl .stanford-slide .pref-slide .pref-equations}
+
+<p>A learned reward is imperfect. Unconstrained optimization can exploit its mistakes.</p>
+
+$$\max_\theta\;\mathbb{E}_{x,\;y\sim\pi_\theta}\left[r_\phi(x,y)-\beta\log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}\right]$$
+
+
+
+$$\mathbb{E}_{y\sim\pi_\theta}\log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}=D_{\mathrm{KL}}\!\left(\pi_\theta(\cdot\mid x)\,\Vert\,\pi_{\mathrm{ref}}(\cdot\mid x)\right)$$
+
+<p><strong>β &gt; 0</strong> trades off reward against drift from the reference model.</p><p class="stanford-setting">The KL is nonnegative in expectation; a single sampled log ratio can be negative.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=62">Stanford CS224N · Spring 2024 · PDF p. 62</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2305.18290">Rafailov et al., 2023</a>.</p>
+
+::: {.notes}
+This is sequence-level KL-regularized reward maximization. The reference remains frozen. The log ratio decomposes into a sum over response tokens, as Berkeley emphasizes. KL regularization limits drift but cannot guarantee truth or prevent all reward exploitation. InstructGPT additionally explored a pretraining-data mixture, not shown in this core objective.
+:::
+
+## How to optimize? Reinforcement learning {#rlhf-ppo .stanford-slide .pref-slide }
+
+<div class="pref-loop"><div><b>1 · Generate</b><p>The current policy samples a response.</p></div><div><b>2 · Score</b><p>The reward model scores it; account for KL drift.</p></div><div><b>3 · Update</b><p>PPO updates the policy using estimated advantages.</p></div></div>
+<div class="pref-return">↶ &nbsp; Repeat with responses from the updated policy</div>
+<p><strong>For an LM:</strong> the state is the prompt + generated prefix; the action is the next token.</p>
+<p class="stanford-setting">The reward model supplies the training signal; it is fixed in this loop.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=63">Stanford CS224N · Spring 2024 · PDF p. 63</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., 2022</a>.</p>
+
+::: {.notes}
+Stanford’s generate → score → update loop, clarified with Berkeley slides 22 and 45. PPO means Proximal Policy Optimization. It uses a clipped surrogate with estimated advantages; this slide describes the pipeline, not the full PPO algorithm. On-policy sampling distinguishes this loop from static demonstration learning. No claim that every high-score response always gets higher probability independent of advantage/baseline.
+:::
+
+## RLHF adds gains beyond supervised fine-tuning {#rlhf-results .stanford-slide .pref-slide }
+
+<img class="stanford-figure" src="images/evidence/preferences/summary-preferences.png" alt="Stiennon et al. human preference rate versus reference summaries, comparing human-feedback training, supervised learning, and pretraining across model sizes."><p class="stanford-setting">Reddit TL;DR summarization · human preference against reference summaries · historical study.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=64">Stanford CS224N · Spring 2024 · PDF p. 64</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2009.01325">Stiennon et al., 2020</a>.</p>
+
+::: {.notes}
+Stiennon et al. (2020). This is not ROUGE or factual accuracy. Dashed 0.5 means parity in preference against reference summaries. Model-size comparisons and uncertainty bars belong to this study’s evaluation setting.
+:::
+
+## RLHF can be complex {#rlhf-complexity .stanford-slide .pref-slide }
+
+<div class="pref-split"><div><p>PPO-based training involves more than one model.</p><ul><li>Policy and fixed reference.</li><li>Reward scoring.</li><li>Value estimation.</li><li>Repeated generation.</li><li>Sensitive optimization choices.</li></ul></div><img class="pref-side-figure" src="images/evidence/preferences/ppo-complexity.png" alt="Original Secrets of RLHF training diagram: policy, reference, reward, value, advantage estimation and experience buffer."></div>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=65">Stanford CS224N · Spring 2024 · PDF p. 65</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2307.04964">Zheng et al., 2023</a>.</p>
+
+::: {.notes}
+Retain Stanford’s original systems diagram. The small internal equations are context, not material to read line by line. Value functions and PPO-specific machinery are features of this implementation, not definitions of all possible RL methods.
+:::
+
+## Can we simplify RLHF? {#dpo .stanford-slide .pref-slide }
+
+<div class="pref-flow"><div>Preference pairs</div><b>→</b><div>Explicit reward model</div><b>→</b><div>RL policy optimization</div></div>
+<p>What if we could express a reward <strong>in terms of the policy itself</strong>?</p>
+<div class="pref-flow pref-direct"><div>Preference pairs</div><b>→</b><div>Directly update the policy</div></div>
+<p>The external supervision is still the same: <strong>which response was preferred?</strong></p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=66">Stanford CS224N · Spring 2024 · PDF p. 66</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2305.18290">Rafailov et al., 2023</a>.</p>
+
+::: {.notes}
+Stanford’s motivation for Direct Preference Optimization. Do not imply that DPO needs no human supervision, or that it is equivalent to supervised training only on chosen answers.
+:::
+
+## DPO: the optimal policy for a fixed reward {#dpo-optimal-policy .stanford-slide .pref-slide .pref-equations}
+
+<p>Recall the KL-regularized reward objective, for a fixed prompt x.</p>
+
+$$\max_\pi\;\mathbb{E}_{y\sim\pi}[r(x,y)]-\beta D_{\mathrm{KL}}(\pi\,\Vert\,\pi_{\mathrm{ref}})$$
+
+
+
+$$\pi^*(y\mid x)=\frac{1}{Z(x)}\,\pi_{\mathrm{ref}}(y\mid x)\exp\!\left(\frac{r(x,y)}{\beta}\right)$$
+
+
+
+$$Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)\exp\!\left(\frac{r(x,y)}{\beta}\right)$$
+
+<p>Start from the reference distribution and reweight it toward higher-reward responses.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=67">Stanford CS224N · Spring 2024 · PDF p. 67</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2305.18290">Rafailov et al., 2023</a>.</p>
+
+::: {.notes}
+This is the closed-form optimum over distributions, assuming beta > 0, finite normalizer and reference support for the relevant responses. Z normalizes the probabilities; summing over every response is not practical. A finite neural model need not realize every distribution exactly. This is the derivation used to motivate DPO, not an instruction to enumerate all strings.
+:::
+
+## DPO: rewrite the reward in terms of the policy {#dpo-implicit-reward .stanford-slide .pref-slide .pref-equations}
+
+<p>Rearrange the optimal-policy equation:</p>
+
+$$r(x,y)=\beta\log\frac{\pi^*(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}+\beta\log Z(x)$$
+
+<p>Parameterize an implicit reward using our trainable policy:</p>
+
+$$r_\theta(x,y)=\beta\log\frac{\pi_\theta(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}+c(x)$$
+
+<p><strong>The log-probability ratio tells us how much the policy favors a response relative to the reference.</strong></p><p class="stanford-setting">c(x) is shared by all responses to the same prompt.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=67">Stanford CS224N · Spring 2024 · PDF p. 67</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2305.18290">Rafailov et al., 2023</a>.</p>
+
+::: {.notes}
+This is a reparameterization of a reward equivalence class. It does not assert that an arbitrary trained policy already equals the optimum for an externally fixed reward. In the optimal-policy expression, c(x)=beta log Z(x). Prompt-specific constants will cancel in comparisons.
+:::
+
+## DPO: the normalizer cancels {#dpo-cancellation .stanford-slide .pref-slide .pref-equations}
+
+<p>Both responses belong to the <strong>same prompt x</strong>.</p>
+
+$$r_\theta(x,y_w)-r_\theta(x,y_l)=\beta\left[\log\frac{\pi_\theta(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)}-\log\frac{\pi_\theta(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}\right]$$
+
+<div class="pref-callout">The shared c(x) disappears. We only need four response log-probabilities.</div><p>Substitute this difference into the same Bradley–Terry comparison loss.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=68">Stanford CS224N · Spring 2024 · PDF p. 68</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2305.18290">Rafailov et al., 2023</a>.</p>
+
+::: {.notes}
+Preserve the key cancellation in Stanford’s derivation. Both responses must share x. The four log probabilities are trainable-policy winner/loser and frozen-reference winner/loser. Each response log probability is the sum of its token log probabilities, conditioned on x and its own prefix.
+:::
+
+## The direct preference optimization loss {#dpo-loss .stanford-slide .pref-slide .pref-equations}
+
+
+
+$$\Delta_\theta=\log\frac{\pi_\theta(y_w\mid x)}{\pi_{\mathrm{ref}}(y_w\mid x)}-\log\frac{\pi_\theta(y_l\mid x)}{\pi_{\mathrm{ref}}(y_l\mid x)}$$
+
+
+
+$$\mathcal{L}_{\mathrm{DPO}}(\theta)=-\mathbb{E}_{(x,y_w,y_l)\sim\mathcal D}\log\sigma(\beta\Delta_\theta)$$
+
+<p>Increase the preferred response’s <strong>relative log-probability advantage</strong>.</p>
+<div class="pref-callout">Preference labels connect directly to language-model parameters θ.</div>
+<p class="stanford-setting">Original offline DPO: fixed preference pairs, frozen reference, no separately trained reward model or rollout loop.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=68">Stanford CS224N · Spring 2024 · PDF p. 68</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2305.18290">Rafailov et al., 2023</a>.</p>
+
+::: {.notes}
+DPO uses a pairwise logistic loss, not an independent binary classifier attached to the LM. Its scores come from response likelihoods. The objective concerns a relative margin; it does not guarantee that the absolute likelihood of the preferred response rises on every update. Original DPO is offline; online variants exist but are not taught here.
+:::
+
+## One preference pair: inspect the DPO margin {#dpo-pause .stanford-slide .pref-slide }
+
+<p>Use the same summaries: <strong>y₁ is preferred to y₂</strong>.</p>
+<table class="pref-table"><thead><tr><th>Response</th><th>Fixed reference π<sub>ref</sub></th><th>Current policy π<sub>θ</sub></th></tr></thead><tbody><tr><td>y₁ · preferred</td><td>0.25</td><td>0.50</td></tr><tr><td>y₂ · rejected</td><td>0.25</td><td>0.25</td></tr></tbody></table>
+<div class="stanford-pause"><strong>PAUSE</strong><p>Let β = 1 and use natural logarithms. Find the two likelihood ratios, the margin Δ, and the pair loss −log σ(Δ).</p></div>
+<p class="stanford-setting">Toy distribution for calculation—not measured LM probabilities. Remaining mass belongs to other responses.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=68">Stanford CS224N · Spring 2024 · PDF p. 68</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2305.18290">Rafailov et al., 2023</a>.</p>
+
+::: {.notes}
+A brief instructor-authored worked example after Stanford’s derivation. Before solving, remind students that these are whole-response probabilities. No answer appears on this prompt slide.
+:::
+
+## One preference pair: worked solution {#dpo-solution .stanford-slide .pref-slide .pref-equations}
+
+
+
+$$\frac{\pi_\theta(y_1\mid x)}{\pi_{\mathrm{ref}}(y_1\mid x)}=2,\qquad \frac{\pi_\theta(y_2\mid x)}{\pi_{\mathrm{ref}}(y_2\mid x)}=1$$
+
+
+
+$$\Delta=\log 2-\log 1=\log 2$$
+
+
+
+$$\sigma(\Delta)=\frac{2}{3},\qquad -\log\sigma(\Delta)=\log\frac{3}{2}\approx 0.405$$
+
+<p>At initialization, π<sub>θ</sub> = π<sub>ref</sub>: the margin is 0 and the loss is log 2 ≈ 0.693.</p><p><strong>The loss falls when the preferred response gains a relative advantage.</strong></p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=68">Stanford CS224N · Spring 2024 · PDF p. 68</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2305.18290">Rafailov et al., 2023</a>.</p>
+
+::: {.notes}
+Same toy values as the preceding PAUSE. Beta=1. No optimization update was actually run: this compares two illustrative distributions. This probability is the pairwise preference model’s probability, not the policy probability of generating y1.
+:::
+
+## Direct preference optimization: evidence {#dpo-results .stanford-slide .pref-slide }
+
+<img class="stanford-figure" src="images/evidence/preferences/dpo-results.png" alt="Original DPO comparison: summarization and single-turn dialogue win rates against reference responses, compared with PPO, best of 128 and baselines."><p class="stanford-setting">Reddit TL;DR / Anthropic-HH · GPT-4 judged win rates against dataset reference responses · historical experiments.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=69">Stanford CS224N · Spring 2024 · PDF p. 69</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2305.18290">Rafailov et al., 2023</a>.</p>
+
+::: {.notes}
+Rafailov et al. (2023), summarized in Stanford. The two panels use different tasks and model settings; do not compare their bars as if on a single common benchmark. Best of 128 performs expensive sampling and reward-based selection at inference. These are GPT-4 proxy evaluations, not all direct human votes. GPT-4 judgments depend on the evaluation prompt. Not evidence that DPO universally beats PPO.
+:::
+
+## Summary: PPO-based RLHF and DPO {#rlhf-dpo-comparison .stanford-slide .pref-slide }
+
+<table class="pref-table pref-compare"><thead><tr><th></th><th>PPO-based RLHF</th><th>Original DPO</th></tr></thead><tbody><tr><th>Feedback</th><td>Preference comparisons</td><td>Preference comparisons</td></tr><tr><th>Reward</th><td>Train an explicit reward model</td><td>Implicit in policy/reference likelihood ratios</td></tr><tr><th>Policy update</th><td>Generate → score → RL update</td><td>Pairwise loss on fixed data</td></tr><tr><th>Reference</th><td>KL penalty limits drift</td><td>Reference likelihoods enter the loss</td></tr></tbody></table>
+<p><strong>Shared aim:</strong> make preferred behavior more likely.</p>
+<p class="stanford-setting">Simpler training does not remove preference-data bias or guarantee truthful answers.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=70">Stanford CS224N · Spring 2024 · PDF p. 70</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2305.18290">Rafailov et al., 2023</a>.</p>
+
+::: {.notes}
+Compare the specific classic PPO pipeline against original offline DPO. The taxonomy is not all RL methods versus all preference algorithms. Online sampling and reward evaluation can explore new responses; static DPO depends on its given pairs. The models are still autoregressive LMs at inference.
+:::
+
+## InstructGPT: scaling up human feedback {#instructgpt-scale .stanford-slide .pref-slide }
+
+<img class="pref-main-figure" src="images/evidence/preferences/rlhf-pipeline.png" alt="InstructGPT pipeline revisited: human demonstrations, ranked responses, and reward-guided policy training."><div class="pref-counts"><span><strong>≈13k</strong> SFT prompts</span><span><strong>≈33k</strong> reward-model prompts</span><span><strong>≈31k</strong> PPO prompts</span></div>
+<p class="stanford-setting">InstructGPT training sets; prompts, not counts of distinct task types. Berkeley CS288, slides 17, 20, 28.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=71">Stanford CS224N · Spring 2024 · PDF p. 71</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., 2022</a>.</p>
+
+::: {.notes}
+Correct Stanford’s shorthand “30k tasks”: these are dataset sizes for separate stages, not a count of distinct tasks. Counts rounded from Berkeley’s summary of Ouyang et al. Human demonstrations train SFT; humans rank sampled responses for RM; PPO prompts do not require a fresh label for each sampled response.
+:::
+
+## Where did the prompts come from? {#instructgpt-prompts .stanford-slide .pref-slide }
+
+<div class="pref-three-rows"><div><h3>Plain</h3><p>Labelers invent diverse requests.<br><em>List five ideas for regaining enthusiasm for my career.</em></p></div><div><h3>Few-shot</h3><p>Labelers write an instruction with several query/response examples.</p></div><div><h3>User-based</h3><p>Requests reflect use cases described by prospective API users.<br><em>Write a short story about a bear’s day at the beach.</em></p></div></div>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=72">Stanford CS224N · Spring 2024 · PDF p. 72</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., 2022</a>.</p>
+
+::: {.notes}
+Adapt Stanford’s original prompt-collection categories and examples. The study also used prompts submitted to the API. This describes the InstructGPT study, not current production data collection.
+:::
+
+## InstructGPT: the moon-landing example {#instructgpt-moon .stanford-slide .pref-slide }
+
+<img class="stanford-figure" src="images/evidence/preferences/page-73.png" alt="Historical GPT-3 completion lists related instructions; InstructGPT answers the moon-landing request."><p class="stanford-setting">Original qualitative examples: base GPT-3 versus the full InstructGPT system.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=73">Stanford CS224N · Spring 2024 · PDF p. 73</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., 2022</a>.</p>
+
+::: {.notes}
+The comparison combines the effects of instruction tuning and preference optimization. It does not isolate the causal contribution of RLHF alone. Reuse the historical example, not a fabricated new model output.
+:::
+
+## InstructGPT: the wise-frog example {#instructgpt-frog .stanford-slide .pref-slide }
+
+<img class="stanford-figure" src="images/evidence/preferences/page-74.png" alt="Historical GPT-3 completion continues with writing prompts; InstructGPT produces the requested poem about a wise frog."><p class="stanford-setting">Original qualitative examples: base GPT-3 versus the full InstructGPT system.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=74">Stanford CS224N · Spring 2024 · PDF p. 74</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., 2022</a>.</p>
+
+::: {.notes}
+The comparison combines the effects of instruction tuning and preference optimization. It does not isolate the causal contribution of RLHF alone. Reuse the historical example, not a fabricated new model output.
+:::
+
+## From InstructGPT to dialogue assistants {#chatgpt-training .stanford-slide .pref-slide }
+
+<div class="pref-three-rows"><div><h3>1 · Dialogue demonstrations</h3><p>Human trainers write conversations, playing both user and assistant.</p></div><div><h3>2 · Response comparisons</h3><p>Trainers rank alternative assistant completions for a conversation.</p></div><div><h3>3 · Policy optimization</h3><p>A reward model guides PPO updates to the dialogue policy.</p></div></div>
+<p class="stanford-setting">Historical description of the original 2022 ChatGPT training process.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=75">Stanford CS224N · Spring 2024 · PDF p. 75</a> · Archit Sharma / Jesse Mu · <a href="https://openai.com/index/chatgpt/">Original ChatGPT announcement</a>.</p>
+
+::: {.notes}
+Combines Stanford PDF pages 75–76, which quote the original ChatGPT announcement. This is not a claim about the complete training recipe for present-day ChatGPT models. The conceptual change is extending the prompt context to a conversation.
+:::
+
+## Following a dialogue instruction {#chatgpt-example .stanford-slide .pref-slide }
+
+<img class="stanford-figure" src="images/evidence/preferences/page-77.png" alt="Stanford’s historical ChatGPT example: explain training to CS224N students using a playful tone and emojis."><p class="stanford-setting">Historical output illustrating tone and formatting control—not authoritative evidence about the model’s training.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=77">Stanford CS224N · Spring 2024 · PDF p. 77</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+A model’s self-description may be inaccurate. Preserve the original screenshot as a style-following example only; use the paper or original announcement for factual training details.
+:::
+
+## DPO in the model ecosystem {#dpo-ecosystem .stanford-slide .pref-slide }
+
+<img class="stanford-figure" src="images/evidence/preferences/page-78.png" alt="Stanford’s 2024 examples of preference tuning in open model leaderboards, Mistral and Llama 3 documentation."><p class="stanford-setting">Stanford’s 2024 snapshot. Different projects used DPO, PPO, or combinations; this is not a current census.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=78">Stanford CS224N · Spring 2024 · PDF p. 78</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Keep the historical examples without repeating the overly broad claim that almost all open models “just use DPO”. Leaderboard rank is not evidence that a single training step caused the result. Source figure contains historical model names and reported metrics; no current recommendation is intended.
+:::
+
+## Preference tuning changes style {#preference-style .stanford-slide .pref-slide }
+
+<img class="stanford-figure" src="images/evidence/preferences/style-example.png" alt="Alpaca answer before and after PPO: short list becomes a longer numbered explanation of common sources of stress."><p>Responses can become more detailed and more explicitly structured.</p><p class="stanford-setting">Alpaca/PPO qualitative example from Dubois et al. (2023). Longer does not automatically mean better.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=79">Stanford CS224N · Spring 2024 · PDF p. 79</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2305.14325">Dubois et al., 2023</a>.</p>
+
+::: {.notes}
+This particular original example is PPO, not a controlled DPO comparison. Preserve Stanford’s style observation but do not equate verbosity with correctness.
+:::
+
+## Reward hacking: watch the learned behavior {#reward-hacking .stanford-slide .pref-slide .reward-video-slide}
+
+<p><strong>Intended goal:</strong> finish the race. <strong>Reward:</strong> collect points by hitting targets.</p>
+
+<iframe class="reward-video" style="display:block;width:100%;height:660px;max-width:100%;max-height:none;border:0;margin:12px auto" src="https://player.vimeo.com/video/745142691?h=3e2f0ad5d7&amp;autoplay=0&amp;autopause=1&amp;title=0&amp;byline=0&amp;portrait=0&amp;dnt=1" title="OpenAI CoastRunners: collecting points instead of finishing the race" allow="fullscreen; picture-in-picture; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+
+<p class="stanford-credit">OpenAI · <a href="https://openai.com/index/faulty-reward-functions/">Faulty reward functions in the wild</a> · 2016 · 56 seconds. Internet required. <a href="https://vimeo.com/745142691/3e2f0ad5d7">Open video separately</a>.</p>
+
+::: {.notes}
+Watch the boat repeat a profitable loop instead of completing the course. Press play inside the slide. This original OpenAI clip illustrates a designed reward that rewards the wrong behavior, not a human-preference labeling experiment. It replaces the static CoastRunners screenshot from Stanford PDF page 81. No autoplay: the instructor controls when the demonstration begins.
+:::
+
+## Can human comparisons help specify the goal? {#human-feedback-video .stanford-slide .pref-slide .reward-video-slide}
+
+<p>Compare short behavior clips → learn a reward model → improve the policy.</p>
+
+<iframe class="reward-video" style="display:block;width:100%;height:660px;max-width:100%;max-height:none;border:0;margin:12px auto" src="https://player.vimeo.com/video/754042470?h=e64a40690d&amp;autoplay=0&amp;autopause=1&amp;title=0&amp;byline=0&amp;portrait=0&amp;dnt=1" title="OpenAI and DeepMind: the human-feedback training process" allow="fullscreen; picture-in-picture; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+
+<p class="stanford-credit">OpenAI / DeepMind · <a href="https://openai.com/index/learning-from-human-preferences/">Learning from human preferences</a> · 2017 · 39 seconds. Internet required. <a href="https://vimeo.com/754042470/e64a40690d">Open video separately</a>.</p>
+
+::: {.notes}
+Original demonstration titled “Human Feedback training process” on OpenAI's 2017 article. A complementary example selected for this lecture: human comparisons can specify a goal that is difficult to encode by hand. This is a separate experiment from CoastRunners, not a repaired CoastRunners policy or a direct comparison between the two tasks.
+
+The feedback describes which behavior people prefer; it does not remove the need to judge carefully. Connect the observed training cycle to the reward-model/RL pipeline already taught. Human judgments can still be mistaken; continue to the following limitations slides. Both videos are hosted by the original publisher via Vimeo and require internet access.
+:::
+
+## A convincing answer can still be false {#preference-truth .stanford-slide .pref-slide }
+
+<div class="pref-split"><div><p>People may reward responses that <strong>sound</strong> clear, confident, and helpful.</p><p>That is not the same as checking every factual claim.</p><p><strong>Preference optimization does not guarantee truthfulness.</strong></p></div><img class="pref-side-figure" src="images/evidence/preferences/page-82.png" alt="Historical Stanford examples of erroneous Bard and Bing answers reported in 2023."></div>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=82">Stanford CS224N · Spring 2024 · PDF p. 82</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Historical news examples are demonstrations of false answers, not causal evidence that RLHF alone caused the errors. Keep the central distinction between perceived helpfulness and verified factuality.
+:::
+
+## Reward-model over-optimization {#reward-overoptimization .stanford-slide .pref-slide }
+
+<img class="stanford-figure" src="images/evidence/preferences/overoptimization.png" alt="Learned reward-model prediction rises with KL drift, while actual human preference peaks and then falls."><p class="stanford-setting">Stiennon et al. (2020) · summarization · preference versus reference as policy drift increases.</p><p><strong>A higher predicted reward can become a worse proxy for human judgment.</strong></p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=83">Stanford CS224N · Spring 2024 · PDF p. 83</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2009.01325">Stiennon et al., 2020</a>.</p>
+
+::: {.notes}
+The source plot contrasts RM predicted preference with actual human preference under increasing optimization away from the supervised baseline. It is evidence about this study’s learned reward model, not a universal fixed KL threshold.
+:::
+
+## Where do the labels come from? {#preference-labelers .stanford-slide .pref-slide }
+
+<p>“Human preference” means the judgments of particular people, under particular instructions.</p>
+<div class="pref-three-rows"><div><h3>Who is represented?</h3><p>Annotator backgrounds and selection shape the feedback.</p></div><div><h3>What are they asked to value?</h3><p>Helpfulness, truthfulness, safety, style, and brevity can pull in different directions.</p></div><div><h3>How is the work organized?</h3><p>Pay, working conditions, time pressure, and support affect the people producing the labels.</p></div></div>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=86">Stanford CS224N · Spring 2024 · PDF p. 86</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2203.02155">Ouyang et al., 2022</a>.</p>
+
+::: {.notes}
+Stanford raises the labor behind feedback labels; Berkeley slide 24 asks who InstructGPT is aligned to. The InstructGPT paper describes about 40 contractors selected for the labeling task. Do not treat this group as a representative sample of all users, or universalize the source lecture’s low-wage claim to every annotation project.
+:::
+
+## Whose preferences does the model reflect? {#preference-representation .stanford-slide .pref-slide }
+
+<img class="stanford-figure" src="images/evidence/preferences/page-87.png" alt="Stanford’s annotator-demographic table and OpinionQA comparison across demographic groups and language models."><p>Annotator judgments and model opinion distributions need not represent every population.</p><p class="stanford-setting">OpinionQA compares expressed opinions with survey groups; it does not isolate the causal effect of RLHF.</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=87">Stanford CS224N · Spring 2024 · PDF p. 87</a> · Archit Sharma / Jesse Mu · <a href="https://arxiv.org/abs/2303.17548">Santurkar et al., 2023</a>.</p>
+
+::: {.notes}
+Preserve Stanford’s research figure, including its base-model comparisons. Treat the demographic table and OpinionQA results as related questions about representation, not matched datasets establishing a causal pathway.
+:::
+
+## Preferences help—but where does feedback lead us? {#preferences-bridge .stanford-slide .pref-slide }
+
+<div class="pref-bridge"><div>Human comparisons</div><span>→</span><div>Reward model + RL<br><strong>or direct preference loss</strong></div><span>→</span><div>Changed response distribution</div></div>
+<p><strong>RLHF:</strong> learn a reward and optimize it with a drift constraint.<br><strong>DPO:</strong> fit preference pairs directly through policy/reference likelihoods.</p>
+<p>Both depend on the quality and coverage of their feedback.</p>
+<p class="stanford-question">A better-behaved model still has limits. How could it access new evidence or use external tools?</p>
+
+<p class="stanford-credit"><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=88">Stanford CS224N · Spring 2024 · PDF p. 88</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Synthesis of preference optimization. The instructor-requested closing preview now turns toward RAG and agentic AI. These are complementary system capabilities, not necessarily new post-training algorithms.
+:::

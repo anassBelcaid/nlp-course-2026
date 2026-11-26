@@ -1,0 +1,261 @@
+## Emergent abilities: GPT (2018) {#zero-shot .stanford-slide }
+
+<p>Let’s revisit the <strong>Generative Pretrained Transformer</strong>.</p>
+<ul><li><strong>117M parameters</strong> · Transformer decoder with 12 layers.</li><li>BooksCorpus: over <strong>7,000 books</strong> (4.6 GB of text).</li></ul>
+<p>Language modeling can provide effective pretraining for downstream tasks such as <strong>natural language inference</strong>.</p>
+<div class="stanford-example">[START] <em>The man is in the doorway</em><br>[DELIM] <em>The person is near the door</em> [EXTRACT]<br><strong>↓ entailment</strong></div>
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=13">Stanford CS224N · Spring 2024 · slide 13</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+GPT (2018) uses supervised fine-tuning for downstream tasks. Do not confuse this example with the zero-shot setup introduced next. Radford et al., Improving Language Understanding by Generative Pre-Training, 2018.
+:::
+
+## Emergent abilities: GPT-2 (2019) {#gpt2 .stanford-slide }
+
+<p>The same decoder-only idea, at a larger scale.</p>
+<ul><li>Parameters: <strong>117M → 1.5B</strong>.</li><li>Training data: approximately <strong>4 GB → 40 GB</strong>.</li><li>WebText: text from links shared on Reddit with at least three upvotes.</li></ul>
+<div class="stanford-scale"><div>GPT<br><strong>117M</strong></div><span>→</span><div>GPT-2<br><strong>1.5B</strong></div></div>
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=14">Stanford CS224N · Spring 2024 · slide 14</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Preserve Stanford’s example, ordering, and historical setting.
+:::
+
+## Emergent zero-shot learning {#zero-shot-tasks .stanford-slide }
+
+<p>Perform a task with <strong>no task examples and no gradient updates</strong>.</p>
+<p>Specify a sequence prediction problem:</p>
+<div class="stanford-example">Passage: Tom Brady…<br>Q: Where was Tom Brady born? A: …</div>
+<p>Or compare the probabilities of candidate sequences:</p>
+<div class="stanford-example">The cat couldn’t fit into the hat because it was too big.<br><strong>“it” = the cat or the hat?</strong><br>P(…because <em>the cat</em> was too big)<br>versus P(…because <em>the hat</em> was too big)</div>
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=15">Stanford CS224N · Spring 2024 · slide 15</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Radford et al. (2019); Winograd Schema Challenge. These are task formulations, not measured model responses. No invented probabilities are supplied.
+:::
+
+## Emergent zero-shot learning {#gpt2-results .stanford-slide }
+
+<p>GPT-2 improved historical language-modeling results on several benchmarks <strong>without task-specific fine-tuning</strong>.</p>
+<img class="stanford-table-wide" src="images/evidence/stanford-icl/figure-000.png" alt="GPT-2 language-model benchmark perplexities compared with previously reported results.">
+<img class="stanford-table-small" src="images/evidence/stanford-icl/figure-001.png" alt="LAMBADA perplexity and final-word accuracy, including the filtered GPT-2 evaluation.">
+<p class="stanford-setting">Historical results from Radford et al. (2019). Perplexity ↓; LAMBADA accuracy ↑.</p>
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=16">Stanford CS224N · Spring 2024 · slide 16</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Source: https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf . Preserve the distinction between unfiltered and filtered LAMBADA evaluations. These are 2019 comparisons, not current state of the art.
+:::
+
+## Emergent zero-shot learning {#gpt2-summary .stanford-slide }
+
+<p>Can we specify a task creatively—just through the text?</p>
+<div class="stanford-example">[CNN / Daily Mail news article]<br><strong>TL;DR:</strong> → generated summary</div>
+<img class="stanford-table-small" src="images/evidence/stanford-icl/figure-002.png" alt="CNN Daily Mail ROUGE table: GPT-2 with TLDR improves over no hint, but remains below the Lede-3 baseline.">
+<p class="stanford-setting">CNN / Daily Mail · ROUGE F1 ↑ · no summarization fine-tuning.</p>
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=17">Stanford CS224N · Spring 2024 · slide 17</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Radford et al. (2019), Table 4. Top-k sampling with k=2; generate 100 tokens, retain the first three sentences. TL;DR improves results over no hint, but does not beat the Lede-3 baseline.
+:::
+
+## Emergent abilities: GPT-3 (2020) {#gpt3 .stanford-slide }
+
+<p>Scale the language model again.</p>
+<ul><li>Parameters: <strong>1.5B → 175B</strong>.</li><li>Data pool: approximately <strong>40 GB → 600 GB</strong>.</li></ul>
+<div class="stanford-scale"><div>GPT<br><strong>117M</strong></div><span>→</span><div>GPT-2<br><strong>1.5B</strong></div><span>→</span><div>GPT-3<br><strong>175B</strong></div></div>
+<p>What happens if we show the model examples of the task?</p>
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=18">Stanford CS224N · Spring 2024 · slide 18</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Brown et al. (2020), Language Models are Few-Shot Learners. Distinguish the data pool size from tokens actually sampled during training (300 billion).
+:::
+
+## Emergent few-shot learning {#few-shot .stanford-slide }
+
+<p>Specify a task by <strong>prepending examples</strong> before the new input.</p>
+<p>Also called <strong>in-context learning</strong>: no gradient updates are performed while adapting to the task.</p>
+<img class="stanford-demo" src="images/evidence/stanford-icl/figure-006.png" alt="Brown et al. demonstrations of word unscrambling and English to French translation, provided within the context.">
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=19">Stanford CS224N · Spring 2024 · slide 19</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+This usage differs from few-shot learning methods that update parameters. The examples change the context; the model weights stay fixed. Brown et al. (2020).
+:::
+
+## Emergent few-shot learning: zero-shot {#zero-shot-translation .stanford-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-icl/page-20-figure.png" alt="Zero-shot English-to-French translation prompt alongside GPT-3 175B SuperGLUE score as a function of demonstrations.">
+<p class="stanford-setting">Right: SuperGLUE, GPT-3 175B. Left: an illustration of the prompt format, not a translation score.</p>
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=20">Stanford CS224N · Spring 2024 · slide 20</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Brown et al. (2020). Keep the progressive zero → one → few example sequence. The SuperGLUE curve is a separate benchmark from the translation illustration.
+:::
+
+## Emergent few-shot learning: one-shot {#one-shot-translation .stanford-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-icl/page-21-figure.png" alt="One-shot English-to-French translation prompt alongside GPT-3 175B SuperGLUE score as a function of demonstrations.">
+<p class="stanford-setting">Right: SuperGLUE, GPT-3 175B. Left: an illustration of the prompt format, not a translation score.</p>
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=21">Stanford CS224N · Spring 2024 · slide 21</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Brown et al. (2020). Keep the progressive zero → one → few example sequence. The SuperGLUE curve is a separate benchmark from the translation illustration.
+:::
+
+## Emergent few-shot learning: few-shot {#few-shot-translation .stanford-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-icl/page-22-figure.png" alt="Few-shot English-to-French translation prompt alongside GPT-3 175B SuperGLUE score as a function of demonstrations.">
+<p class="stanford-setting">Right: SuperGLUE, GPT-3 175B. Left: an illustration of the prompt format, not a translation score.</p>
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=22">Stanford CS224N · Spring 2024 · slide 22</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Brown et al. (2020). Keep the progressive zero → one → few example sequence. The SuperGLUE curve is a separate benchmark from the translation illustration.
+:::
+
+## Few-shot learning and model scale {#few-shot-scale .stanford-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-icl/page-23-figure.png" alt="Word manipulation examples and accuracy curves versus GPT-3 model size; cycle letters, random insertion and reversed words.">
+<p class="stanford-setting">Brown et al. (2020) · synthetic word manipulation · 100 demonstrations · accuracy ↑.</p>
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=23">Stanford CS224N · Spring 2024 · slide 23</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+The original example uses pleap → apple, a.p!p/l!e → apple, and elppa → apple. Reversal remains difficult even at the largest scale; do not interpret all curves as uniform improvement.
+:::
+
+## New methods of “prompting” LMs {#prompting-versus-tuning .stanford-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-icl/page-24-figure.png" alt="Zero and few-shot prompting puts translation examples into a single context; traditional fine-tuning performs gradient updates between training examples.">
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=24">Stanford CS224N · Spring 2024 · slide 24</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Brown et al. (2020). The key distinction is where the examples act: context versus parameter updates.
+:::
+
+## Limits of prompting for harder tasks? {#harder-tasks .stanford-slide }
+
+<p>Some tasks require multiple steps—even for humans.</p>
+<div class="stanford-example stanford-arithmetic">19583 + 29534 = 49117<br>98394 + 49384 = 147778<br>29382 + 12347 = 41729<br><strong>93847 + 39299 = ?</strong></div>
+<div class="stanford-pause"><strong>PAUSE</strong> · Compute the last sum. What intermediate steps would help?</div>
+<p>Can we change the prompt to show the process?</p>
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=25">Stanford CS224N · Spring 2024 · slide 25</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Stanford’s original addition examples. Ask for the last result; solution is on the following slide. This is an illustrative task, not an actual reported model run.
+:::
+
+## Show the intermediate steps {#harder-tasks-solution .stanford-slide }
+
+<div class="stanford-example stanford-arithmetic">93847 + 39299<br>= 93847 + 39000 + 299<br>= 132847 + 299<br>= <strong>133146</strong></div>
+<p>Answer-only examples demonstrate the result.</p>
+<p><strong>Worked examples also demonstrate a sequence of steps.</strong></p>
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=25">Stanford CS224N · Spring 2024 · slide 25</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Short worked-solution addition to Stanford’s transition, following the course PAUSE/solution convention. This arithmetic decomposition is instructor-authored; not a model trace.
+:::
+
+## Chain-of-thought prompting {#chain-of-thought .stanford-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-icl/page-26-figure.png" alt="Standard versus chain-of-thought prompts: Roger’s tennis balls and the cafeteria apple problem, with the original model outputs.">
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=26">Stanford CS224N · Spring 2024 · slide 26</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Wei et al. (2022), also Nye et al. (2021). Published illustrative outputs, not a live execution. A verbal rationale is not a guarantee of faithful reasoning.
+:::
+
+## Chain-of-thought prompting and model scale {#cot-scale .stanford-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-icl/page-27-figure.png" alt="GSM8K solve rate versus model size for LaMDA, GPT and PaLM; chain-of-thought compared with standard prompting.">
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=27">Stanford CS224N · Spring 2024 · slide 27</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Wei et al. (2022), historical figure as presented by Stanford in 2024. GSM8K math word problems; few-shot prompting. The plotted values belong to the source figure’s version; do not mix them with revised tables.
+:::
+
+## Do we even need examples of reasoning? {#reasoning-without-examples .stanford-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-icl/page-28-figure.png" alt="A worked chain-of-thought example alongside the question: do we even need examples of reasoning?">
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=28">Stanford CS224N · Spring 2024 · slide 28</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Can we simply ask the model to reason through the problem? Preserve this question before revealing the next slide.
+:::
+
+## Zero-shot chain-of-thought prompting {#zero-shot-cot .stanford-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-icl/page-29-figure.png" alt="A juggler has sixteen balls; half are golf balls and half of those are blue. Let’s think step by step elicits the calculation leading to four.">
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=29">Stanford CS224N · Spring 2024 · slide 29</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Kojima et al. (2022). Zero-shot CoT uses reasoning generation followed by a separate answer-extraction prompt; it does not supply worked demonstrations.
+:::
+
+## Zero-shot chain-of-thought prompting {#zero-shot-cot-results .stanford-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-icl/page-30-figure.png" alt="MultiArith and GSM8K results: zero-shot 17.7 and 10.4; zero-shot CoT 78.7 and 40.7; manually demonstrated CoT performs better.">
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=30">Stanford CS224N · Spring 2024 · slide 30</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Kojima et al. (2022), text-davinci-002, accuracy percentages. Historical benchmark results; the model is instruction-tuned. Zero-shot means no task demonstrations in this prompt, not no prior instruction training.
+:::
+
+## The wording of the prompt matters {#cot-trigger .stanford-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-icl/page-31-figure.png" alt="Original table comparing zero-shot reasoning trigger phrases; LM-designed prompt reaches 82.0 and Let’s think step by step reaches 78.7.">
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=31">Stanford CS224N · Spring 2024 · slide 31</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Zhou et al. (2022), Large Language Models Are Human-Level Prompt Engineers, and Kojima et al. (2022). MultiArith accuracy with the historical InstructGPT setting; not a universally best phrase.
+:::
+
+## The new dark art of “prompt engineering”? {#prompt-engineering .stanford-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-icl/page-32-figure.png" alt="Stanford’s historical examples: asking for reasoning, text-to-image prompting, an instruction override, and a code copyright header.">
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=32">Stanford CS224N · Spring 2024 · slide 32</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Preserve the original 2024 examples as historical illustrations. The displayed claims are not guaranteed current system behavior. These cases show how the form of a prompt can influence continuation.
+:::
+
+## The new dark art of “prompt engineering”? {#prompt-engineering-role .stanford-slide }
+
+<img class="stanford-figure" src="images/evidence/stanford-icl/page-33-figure.png" alt="Historical Wikipedia prompt-engineering entry and Prompt Engineer and Librarian job posting.">
+
+<p class="stanford-credit">Adapted from <a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf#page=33">Stanford CS224N · Spring 2024 · slide 33</a> · Archit Sharma / Jesse Mu.</p>
+
+::: {.notes}
+Historical screenshots from Stanford’s 2024 lecture. They illustrate the emergence of prompt engineering, not a current job listing.
+:::
+
+## One model, many tasks—but is prompting enough? {#icl-bridge .stanford-slide }
+
+<div class="stanford-bridge"><div class="stanford-tasks"><span>Translation prompt</span><span>Summary prompt</span><span>Reasoning prompt</span></div><span class="stanford-arrow">→</span><div class="stanford-model">One language model<br><strong>Fixed weights</strong></div><span class="stanford-arrow">→</span><div>Different<br>task behaviors</div></div>
+<p><strong>Zero-shot:</strong> describe the task. <strong>Few-shot:</strong> show examples.<br><strong>Chain-of-thought:</strong> elicit intermediate steps.</p>
+<p class="stanford-question">Can we train the model to follow instructions, instead of relying on a carefully constructed prompt every time?</p>
+<p class="stanford-credit">Synthesis inspired by Berkeley CS288 Spring 2026, slides 4–7. Next: instruction fine-tuning.</p>
+
+
+
+::: {.notes}
+Berkeley adds a useful synthesis: one model can serve many tasks through different prompts. Stop for instructor review here; do not develop instruction fine-tuning yet.
+:::
