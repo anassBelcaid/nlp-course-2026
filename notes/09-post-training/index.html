@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Dr.&nbsp;A. Belcaid">
+<meta name="description" content="A technical report on in-context learning, response-masked SFT, reward modeling, KL-regularized RLHF, PPO, DPO, and evaluation.">
+
+<title>Post-training Language Models – CS 351 · NLP</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-095245003bb80bd2beb305de39928752.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-bae81809e9689276853494912f89ea28.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<style>html{ scroll-behavior: smooth; }</style>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../../styles.css">
+</head>
+
+<body class="floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">CS 351 · NLP</span>
+    </a>
+  </div>
+            <div id="quarto-search" class="" title="Search"></div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../index.html"> 
+<span class="menu-text">Home</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../logistics.html"> 
+<span class="menu-text">Logistics</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../schedule.html"> 
+<span class="menu-text">Schedule</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../coding-projects.html"> 
+<span class="menu-text">Coding Projects</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../student-projects.html"> 
+<span class="menu-text">Student Projects</span></a>
+  </li>  
+</ul>
+            <ul class="navbar-nav navbar-nav-scroll ms-auto">
+  <li class="nav-item compact">
+    <a class="nav-link" href="https://github.com/anassBelcaid"> <i class="bi bi-github" role="img" aria-label="Instructor GitHub profile">
+</i> 
+<span class="menu-text"></span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+</div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#scope-and-central-question" id="toc-scope-and-central-question" class="nav-link active" data-scroll-target="#scope-and-central-question"><span class="header-section-number">1</span> Scope and central question</a>
+  <ul class="collapse">
+  <li><a href="#notation-and-the-object-being-optimized" id="toc-notation-and-the-object-being-optimized" class="nav-link" data-scroll-target="#notation-and-the-object-being-optimized"><span class="header-section-number">1.1</span> Notation and the object being optimized</a></li>
+  </ul></li>
+  <li><a href="#in-context-learning-adaptation-through-the-input" id="toc-in-context-learning-adaptation-through-the-input" class="nav-link" data-scroll-target="#in-context-learning-adaptation-through-the-input"><span class="header-section-number">2</span> In-context learning: adaptation through the input</a>
+  <ul class="collapse">
+  <li><a href="#a-concrete-translation-example" id="toc-a-concrete-translation-example" class="nav-link" data-scroll-target="#a-concrete-translation-example"><span class="header-section-number">2.1</span> A concrete translation example</a></li>
+  <li><a href="#intermediate-reasoning-as-generated-context" id="toc-intermediate-reasoning-as-generated-context" class="nav-link" data-scroll-target="#intermediate-reasoning-as-generated-context"><span class="header-section-number">2.2</span> Intermediate reasoning as generated context</a></li>
+  <li><a href="#what-prompting-changes" id="toc-what-prompting-changes" class="nav-link" data-scroll-target="#what-prompting-changes"><span class="header-section-number">2.3</span> What prompting changes</a></li>
+  </ul></li>
+  <li><a href="#supervised-fine-tuning-learning-demonstrated-responses" id="toc-supervised-fine-tuning-learning-demonstrated-responses" class="nav-link" data-scroll-target="#supervised-fine-tuning-learning-demonstrated-responses"><span class="header-section-number">3</span> Supervised fine-tuning: learning demonstrated responses</a>
+  <ul class="collapse">
+  <li><a href="#from-one-answer-to-token-level-supervision" id="toc-from-one-answer-to-token-level-supervision" class="nav-link" data-scroll-target="#from-one-answer-to-token-level-supervision"><span class="header-section-number">3.1</span> From one answer to token-level supervision</a>
+  <ul class="collapse">
+  <li><a href="#worked-calculation" id="toc-worked-calculation" class="nav-link" data-scroll-target="#worked-calculation"><span class="header-section-number">3.1.1</span> Worked calculation</a></li>
+  </ul></li>
+  <li><a href="#loss-masks-causal-masks-and-shifted-labels" id="toc-loss-masks-causal-masks-and-shifted-labels" class="nav-link" data-scroll-target="#loss-masks-causal-masks-and-shifted-labels"><span class="header-section-number">3.2</span> Loss masks, causal masks, and shifted labels</a></li>
+  <li><a href="#the-gradient-behind-the-update" id="toc-the-gradient-behind-the-update" class="nav-link" data-scroll-target="#the-gradient-behind-the-update"><span class="header-section-number">3.3</span> The gradient behind the update</a></li>
+  <li><a href="#data-diversity-and-generalization" id="toc-data-diversity-and-generalization" class="nav-link" data-scroll-target="#data-diversity-and-generalization"><span class="header-section-number">3.4</span> Data diversity and generalization</a></li>
+  <li><a href="#why-demonstrations-do-not-specify-every-preference" id="toc-why-demonstrations-do-not-specify-every-preference" class="nav-link" data-scroll-target="#why-demonstrations-do-not-specify-every-preference"><span class="header-section-number">3.5</span> Why demonstrations do not specify every preference</a></li>
+  </ul></li>
+  <li><a href="#reward-modeling-from-comparisons" id="toc-reward-modeling-from-comparisons" class="nav-link" data-scroll-target="#reward-modeling-from-comparisons"><span class="header-section-number">4</span> Reward modeling from comparisons</a>
+  <ul class="collapse">
+  <li><a href="#from-scores-to-preference-probabilities" id="toc-from-scores-to-preference-probabilities" class="nav-link" data-scroll-target="#from-scores-to-preference-probabilities"><span class="header-section-number">4.1</span> From scores to preference probabilities</a></li>
+  <li><a href="#identifiability-and-disagreement" id="toc-identifiability-and-disagreement" class="nav-link" data-scroll-target="#identifiability-and-disagreement"><span class="header-section-number">4.2</span> Identifiability and disagreement</a></li>
+  </ul></li>
+  <li><a href="#rlhf-reward-maximization-with-a-reference-policy" id="toc-rlhf-reward-maximization-with-a-reference-policy" class="nav-link" data-scroll-target="#rlhf-reward-maximization-with-a-reference-policy"><span class="header-section-number">5</span> RLHF: reward maximization with a reference policy</a>
+  <ul class="collapse">
+  <li><a href="#a-finite-example-explains-the-kl-penalty" id="toc-a-finite-example-explains-the-kl-penalty" class="nav-link" data-scroll-target="#a-finite-example-explains-the-kl-penalty"><span class="header-section-number">5.1</span> A finite example explains the KL penalty</a></li>
+  <li><a href="#derive-the-optimum" id="toc-derive-the-optimum" class="nav-link" data-scroll-target="#derive-the-optimum"><span class="header-section-number">5.2</span> Derive the optimum</a></li>
+  <li><a href="#from-sequence-scores-to-policy-gradients" id="toc-from-sequence-scores-to-policy-gradients" class="nav-link" data-scroll-target="#from-sequence-scores-to-policy-gradients"><span class="header-section-number">5.3</span> From sequence scores to policy gradients</a></li>
+  <li><a href="#returns-and-advantages-make-credit-assignment-explicit" id="toc-returns-and-advantages-make-credit-assignment-explicit" class="nav-link" data-scroll-target="#returns-and-advantages-make-credit-assignment-explicit"><span class="header-section-number">5.4</span> Returns and advantages make credit assignment explicit</a></li>
+  <li><a href="#ppo-local-optimization-versus-reference-regularization" id="toc-ppo-local-optimization-versus-reference-regularization" class="nav-link" data-scroll-target="#ppo-local-optimization-versus-reference-regularization"><span class="header-section-number">5.5</span> PPO: local optimization versus reference regularization</a></li>
+  </ul></li>
+  <li><a href="#direct-preference-optimization" id="toc-direct-preference-optimization" class="nav-link" data-scroll-target="#direct-preference-optimization"><span class="header-section-number">6</span> Direct preference optimization</a>
+  <ul class="collapse">
+  <li><a href="#eliminate-the-explicit-reward-model" id="toc-eliminate-the-explicit-reward-model" class="nav-link" data-scroll-target="#eliminate-the-explicit-reward-model"><span class="header-section-number">6.1</span> Eliminate the explicit reward model</a></li>
+  <li><a href="#worked-pair-reproduce-the-lecture-calculation" id="toc-worked-pair-reproduce-the-lecture-calculation" class="nav-link" data-scroll-target="#worked-pair-reproduce-the-lecture-calculation"><span class="header-section-number">6.2</span> Worked pair: reproduce the lecture calculation</a></li>
+  <li><a href="#gradient-and-a-counterexample" id="toc-gradient-and-a-counterexample" class="nav-link" data-scroll-target="#gradient-and-a-counterexample"><span class="header-section-number">6.3</span> Gradient and a counterexample</a></li>
+  <li><a href="#assumptions-and-practical-limits" id="toc-assumptions-and-practical-limits" class="nav-link" data-scroll-target="#assumptions-and-practical-limits"><span class="header-section-number">6.4</span> Assumptions and practical limits</a></li>
+  </ul></li>
+  <li><a href="#implementation-score-the-right-tokens" id="toc-implementation-score-the-right-tokens" class="nav-link" data-scroll-target="#implementation-score-the-right-tokens"><span class="header-section-number">7</span> Implementation: score the right tokens</a></li>
+  <li><a href="#evidence-evaluation-and-failure-modes" id="toc-evidence-evaluation-and-failure-modes" class="nav-link" data-scroll-target="#evidence-evaluation-and-failure-modes"><span class="header-section-number">8</span> Evidence, evaluation, and failure modes</a>
+  <ul class="collapse">
+  <li><a href="#interpret-results-within-their-settings" id="toc-interpret-results-within-their-settings" class="nav-link" data-scroll-target="#interpret-results-within-their-settings"><span class="header-section-number">8.1</span> Interpret results within their settings</a></li>
+  <li><a href="#reward-hacking-is-a-proxy-problem" id="toc-reward-hacking-is-a-proxy-problem" class="nav-link" data-scroll-target="#reward-hacking-is-a-proxy-problem"><span class="header-section-number">8.2</span> Reward hacking is a proxy problem</a></li>
+  <li><a href="#preference-is-not-universal" id="toc-preference-is-not-universal" class="nav-link" data-scroll-target="#preference-is-not-universal"><span class="header-section-number">8.3</span> Preference is not universal</a></li>
+  </ul></li>
+  <li><a href="#outlook-rag-and-agentic-systems" id="toc-outlook-rag-and-agentic-systems" class="nav-link" data-scroll-target="#outlook-rag-and-agentic-systems"><span class="header-section-number">9</span> Outlook: RAG and agentic systems</a></li>
+  <li><a href="#essential-distinctions-and-further-study" id="toc-essential-distinctions-and-further-study" class="nav-link" data-scroll-target="#essential-distinctions-and-further-study"><span class="header-section-number">10</span> Essential distinctions and further study</a>
+  <ul class="collapse">
+  <li><a href="#exercises-with-brief-answers" id="toc-exercises-with-brief-answers" class="nav-link" data-scroll-target="#exercises-with-brief-answers"><span class="header-section-number">10.1</span> Exercises with brief answers</a></li>
+  </ul></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+<div class="quarto-alternate-formats"><h2>Other Formats</h2><ul><li><a href="index.pdf"><i class="bi bi-file-pdf"></i>PDF</a></li></ul></div></nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Post-training Language Models</h1>
+<p class="subtitle lead">Chapter 9 · Objectives, derivations, and limits</p>
+</div>
+
+<div>
+  <div class="description">
+    A technical report on in-context learning, response-masked SFT, reward modeling, KL-regularized RLHF, PPO, DPO, and evaluation.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Dr.&nbsp;A. Belcaid </p>
+          </div>
+  </div>
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p><img src="../../images/uae-logo.png" class="img-fluid"></p>
+<p>CS 351 · Introduction to Natural Language Processing<br> Chapter 9 · Post-training language models</p>
+<p><a href="index.pdf" class="btn btn-primary">Download the PDF</a></p>
+<section id="scope-and-central-question" class="level1" data-number="1">
+<h1 data-number="1"><span class="header-section-number">1</span> Scope and central question</h1>
+<p>A language model can assign high probability to a plausible continuation without producing the answer a user wanted. After “Translate hello into French,” a base model could continue a list of exercises instead of answering. Pretraining makes many useful behaviors possible; it does not uniquely specify which behavior should be selected in an interaction.</p>
+<p>This report develops the distinction between <strong>conditioning a fixed model</strong>, <strong>learning from demonstrated answers</strong>, and <strong>learning from comparisons</strong>. It assumes familiarity with autoregressive Transformers, cross-entropy, gradients, and the pretraining objectives of Chapter 8. The equations define their symbols, the numerical examples expose intermediate quantities, and the final sections discuss what the objectives cannot guarantee.</p>
+<p>The main development concerns decoder-only models. Encoder–decoder instruction tuning uses the same conditional-likelihood principle with a different input architecture. Unless identified as a published result, numerical values are instructor-created illustrations, not measurements of a deployed model. Logarithms are natural; losses are in nats.</p>
+<div id="fig-training-map" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-training-map-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="images/training-map.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-training-map-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Prompting changes the context of a fixed model. SFT updates a policy from demonstrated answers. Preferences can update that policy through a learned reward and RL, or directly through DPO.
+</figcaption>
+</figure>
+</div>
+<section id="notation-and-the-object-being-optimized" class="level2" data-number="1.1">
+<h2 data-number="1.1" class="anchored" data-anchor-id="notation-and-the-object-being-optimized"><span class="header-section-number">1.1</span> Notation and the object being optimized</h2>
+<p>Let <span class="math inline">\(x\)</span> contain the instruction, supplied input, and conversation history. A response is <span class="math inline">\(y=(y_1,\ldots,y_T)\)</span>, including an end-of-sequence token when termination is modeled. The model is also a <strong>policy</strong>, because it selects the next token:</p>
+<p><span id="eq-response-likelihood"><span class="math display">\[
+\pi_\theta(y\mid x)=\prod_{t=1}^{T}\pi_\theta(y_t\mid x,y_{&lt;t}),
+\qquad
+\log\pi_\theta(y\mid x)=\sum_{t=1}^{T}\log\pi_\theta(y_t\mid x,y_{&lt;t}).
+\tag{1}\]</span></span></p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(\theta\)</span></td>
+<td>Trainable policy parameters</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\pi_{\mathrm{ref}}\)</span></td>
+<td>Frozen reference policy, often the SFT checkpoint</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\pi_{\mathrm{old}}\)</span></td>
+<td>Policy that generated the current PPO batch</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\mathcal D_{\mathrm{SFT}}\)</span></td>
+<td>Demonstrated prompt–response pairs</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\mathcal D_{\mathrm{pref}}\)</span></td>
+<td>Triples <span class="math inline">\((x,y_w,y_l)\)</span>: preferred and rejected responses</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(r_\phi(x,y)\)</span></td>
+<td>Scalar learned reward, with parameters <span class="math inline">\(\phi\)</span></td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\beta&gt;0\)</span></td>
+<td>Coefficient of the reference-policy KL penalty</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\sigma(u)\)</span></td>
+<td>Logistic function <span class="math inline">\(1/(1+\exp(-u))\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>A response probability is not a correctness probability. It is the probability of generating that exact token sequence under a specified context and policy. Long answers commonly have very small sequence probabilities; computations therefore use summed log-probabilities.</p>
+</section>
+</section>
+<section id="in-context-learning-adaptation-through-the-input" class="level1" data-number="2">
+<h1 data-number="2"><span class="header-section-number">2</span> In-context learning: adaptation through the input</h1>
+<section id="a-concrete-translation-example" class="level2" data-number="2.1">
+<h2 data-number="2.1" class="anchored" data-anchor-id="a-concrete-translation-example"><span class="header-section-number">2.1</span> A concrete translation example</h2>
+<p>Compare two inputs to the same checkpoint:</p>
+<pre class="text"><code>Zero-shot:
+Translate English into French.
+English: hello
+French:
+
+Few-shot:
+Translate English into French.
+English: thank you
+French: merci
+English: goodbye
+French: au revoir
+English: hello
+French:</code></pre>
+<p>The demonstrations specify a task and format. Let <span class="math inline">\(C=((x_1,y_1),\ldots,(x_k,y_k))\)</span> be the examples serialized into the prompt. Prediction uses <span class="math inline">\(\pi_\theta(y\mid C,x)\)</span>.</p>
+<p>The forward pass changes its activations because its input changed. Ordinary in-context learning does <strong>not</strong> perform an optimizer update <span class="math inline">\(\theta\leftarrow\theta-\eta\nabla_\theta\mathcal L\)</span>. “Zero-shot” means no task demonstrations in the evaluation prompt; it does not mean the model was never pretrained or instruction-tuned. A tuned model can still be evaluated zero-shot.</p>
+<p>GPT-3 established a broad empirical study of this setup across tasks and model sizes <span class="citation" data-cites="brown2020fewshot">(<a href="#ref-brown2020fewshot" role="doc-biblioref"><span class="nocase">Brown et al.</span> 2020</a>)</span>. Its results are evidence for particular models and evaluations, not a theorem that adding demonstrations always helps. Example selection, ordering, label conventions, and context length can all change the conditional distribution.</p>
+</section>
+<section id="intermediate-reasoning-as-generated-context" class="level2" data-number="2.2">
+<h2 data-number="2.2" class="anchored" data-anchor-id="intermediate-reasoning-as-generated-context"><span class="header-section-number">2.2</span> Intermediate reasoning as generated context</h2>
+<p>Suppose the question is: “A bag contains 3 red and 5 blue marbles. We add 2 red marbles. How many marbles are there now?” An inspectable solution is <span class="math inline">\(3+5=8\)</span>, followed by <span class="math inline">\(8+2=10\)</span>. Showing intermediate arithmetic can specify the procedure more clearly than showing only “10.”</p>
+<p>If <span class="math inline">\(z\)</span> denotes an intermediate explanation and <span class="math inline">\(a\)</span> the final answer,</p>
+<p><span class="math display">\[
+p_\theta(z,a\mid x)=p_\theta(z\mid x)p_\theta(a\mid x,z),
+\qquad
+p_\theta(a\mid x)=\sum_z p_\theta(z,a\mid x).
+\]</span></p>
+<p>Generating one explanation is not exact marginalization over explanations. A mistaken early step can become context for later mistakes. Chain-of-thought demonstrations improved several arithmetic, symbolic, and commonsense evaluations in <span class="citation" data-cites="wei2022cot"><span class="nocase">Wei et al.</span> (<a href="#ref-wei2022cot" role="doc-biblioref">2022</a>)</span>. Zero-shot reasoning prompts were investigated separately by <span class="citation" data-cites="kojima2022zeroshot">Kojima et al. (<a href="#ref-kojima2022zeroshot" role="doc-biblioref">2022</a>)</span>. Neither result makes a fluent explanation a proof of correctness.</p>
+<p>Self-consistency samples multiple solution paths and aggregates their extracted answers <span class="citation" data-cites="wang2023selfconsistency">(<a href="#ref-wang2023selfconsistency" role="doc-biblioref"><span class="nocase">X. Wang et al.</span> 2023</a>)</span>. For sampled answers <span class="math inline">\((10,10,12,10,8)\)</span>, majority voting selects 10 with frequency <span class="math inline">\(3/5\)</span>. This is an answer frequency under that procedure, not a calibrated 60% probability of truth. Correlated mistakes can dominate all samples.</p>
+</section>
+<section id="what-prompting-changes" class="level2" data-number="2.3">
+<h2 data-number="2.3" class="anchored" data-anchor-id="what-prompting-changes"><span class="header-section-number">2.3</span> What prompting changes</h2>
+<p>Prompting can expose a format, select a behavior, or provide missing information within the context window. It does not persistently update the checkpoint, and demonstrations consume inference-time context. If a repeated behavior should survive without repeating its examples, training is a natural next step.</p>
+<p><strong>Synthesis.</strong> In-context learning changes the conditioning information in <a href="#eq-response-likelihood" class="quarto-xref">Equation&nbsp;1</a> while keeping <span class="math inline">\(\theta\)</span> fixed. <strong>Next question:</strong> how can a demonstrated response become more probable across future interactions?</p>
+</section>
+</section>
+<section id="supervised-fine-tuning-learning-demonstrated-responses" class="level1" data-number="3">
+<h1 data-number="3"><span class="header-section-number">3</span> Supervised fine-tuning: learning demonstrated responses</h1>
+<section id="from-one-answer-to-token-level-supervision" class="level2" data-number="3.1">
+<h2 data-number="3.1" class="anchored" data-anchor-id="from-one-answer-to-token-level-supervision"><span class="header-section-number">3.1</span> From one answer to token-level supervision</h2>
+<p>Use the lecture’s example: prompt <span class="math inline">\(x\)</span> is “Translate hello into French”; response <span class="math inline">\(y\)</span> is “Bonjour” followed by EOS. For this teaching example, Bonjour and EOS each occupy one token.</p>
+<p>The response-only negative log-likelihood is</p>
+<p><span id="eq-sft"><span class="math display">\[
+\mathcal L_{\mathrm{SFT}}(\theta;x,y)
+=-\sum_{t=1}^{T}\log\pi_\theta(y_t\mid x,y_{&lt;t}).
+\tag{2}\]</span></span></p>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>PAUSE: identify the targets and calculate the loss
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Assume <span class="math inline">\(\pi_\theta(\text{Bonjour}\mid x)=0.40\)</span> and <span class="math inline">\(\pi_\theta(\text{EOS}\mid x,\text{Bonjour})=0.80\)</span>. Find the response probability, summed loss, and mean loss per response token. Which context is supplied at each prediction?</p>
+</div>
+</div>
+<section id="worked-calculation" class="level3" data-number="3.1.1">
+<h3 data-number="3.1.1" class="anchored" data-anchor-id="worked-calculation"><span class="header-section-number">3.1.1</span> Worked calculation</h3>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Target</th>
+<th>Supplied context</th>
+<th style="text-align: right;">Probability</th>
+<th style="text-align: right;">Negative log-probability</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Bonjour</td>
+<td>Prompt <span class="math inline">\(x\)</span></td>
+<td style="text-align: right;">0.40</td>
+<td style="text-align: right;">0.91629</td>
+</tr>
+<tr class="even">
+<td>EOS</td>
+<td><span class="math inline">\(x\)</span> followed by gold Bonjour</td>
+<td style="text-align: right;">0.80</td>
+<td style="text-align: right;">0.22314</td>
+</tr>
+</tbody>
+</table>
+<p>Thus <span class="math inline">\(\pi_\theta(y\mid x)=0.40\times0.80=0.32\)</span>, <span class="math inline">\(\mathcal L=-\log0.32=1.13943\)</span>, and the per-token mean is <span class="math inline">\(0.56972\)</span>. Response-token perplexity on this example is <span class="math inline">\(\exp(0.56972)\approx1.7678\)</span>. This measures likelihood on these targets, not translation quality on unseen inputs.</p>
+<p>Training uses <strong>teacher forcing</strong>: every target receives preceding gold response tokens. At generation time those prefixes come from the model. These two prefix distributions need not match.</p>
+</section>
+</section>
+<section id="loss-masks-causal-masks-and-shifted-labels" class="level2" data-number="3.2">
+<h2 data-number="3.2" class="anchored" data-anchor-id="loss-masks-causal-masks-and-shifted-labels"><span class="header-section-number">3.2</span> Loss masks, causal masks, and shifted labels</h2>
+<p>Concatenate the serialized prompt and response into <span class="math inline">\(s=(s_1,\ldots,s_n)\)</span>. Let <span class="math inline">\(m_i=1\)</span> if position <span class="math inline">\(i\)</span> is a supervised assistant target, and zero otherwise. A token-normalized batch objective is</p>
+<p><span id="eq-mask"><span class="math display">\[
+\mathcal L_{\mathrm{token}}
+=-\frac{\sum_b\sum_{i=2}^{n_b}m_{b,i}
+       \log\pi_\theta(s_{b,i}\mid s_{b,&lt;i})}
+       {\sum_b\sum_{i=2}^{n_b}m_{b,i}}.
+\tag{3}\]</span></span></p>
+<p>The <strong>causal attention mask</strong> prevents predictions from reading future tokens. The <strong>loss mask</strong> selects predictions contributing to the objective. Masking prompt losses does not hide the prompt from attention and does not stop gradients through representations used to encode it.</p>
+<p>Logits at input position <span class="math inline">\(i-1\)</span> predict the label at position <span class="math inline">\(i\)</span>. The first response token is scored from the final prompt position. Padding is excluded from loss and must not act as real context. In multi-turn data, specify which assistant turns are supervised; user and system turns commonly remain context only.</p>
+<div id="fig-sft-mask" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-sft-mask-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="images/sft-mask.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-sft-mask-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: The final prompt state predicts Bonjour; the state after gold Bonjour predicts EOS. Prompt tokens remain visible although their own prediction losses are masked.
+</figcaption>
+</figure>
+</div>
+<p>A per-example mean, <span class="math inline">\(\frac1B\sum_b\frac1{T_b}\mathcal L_b\)</span>, gives each example equal total weight. A global token mean gives longer responses more total weight. Summing response losses and averaging over examples is another convention. These objectives differ when lengths vary; document the choice before comparing runs.</p>
+</section>
+<section id="the-gradient-behind-the-update" class="level2" data-number="3.3">
+<h2 data-number="3.3" class="anchored" data-anchor-id="the-gradient-behind-the-update"><span class="header-section-number">3.3</span> The gradient behind the update</h2>
+<p>For target token <span class="math inline">\(v^\star\)</span>, vocabulary logits <span class="math inline">\(z_v\)</span>, and probabilities <span class="math inline">\(p_v=\exp(z_v)/\sum_u\exp(z_u)\)</span>,</p>
+<p><span id="eq-ce-gradient"><span class="math display">\[
+\ell=-z_{v^\star}+\log\sum_u e^{z_u},
+\qquad
+\frac{\partial\ell}{\partial z_v}=p_v-\mathbf1[v=v^\star].
+\tag{4}\]</span></span></p>
+<p>If the correct token has probability 0.40, its logit derivative is <span class="math inline">\(-0.60\)</span> before averaging. A competitor with probability 0.35 has derivative <span class="math inline">\(+0.35\)</span>. Gradient descent pushes toward a higher target logit and lower competing logits. Shared Transformer parameters couple many predictions; this is not an independent edit to each output probability.</p>
+<p>Full fine-tuning updates all permitted parameters. Parameter-efficient tuning changes a subset or an adapter parameterization. The trainable parameter choice is distinct from the supervised objective.</p>
+</section>
+<section id="data-diversity-and-generalization" class="level2" data-number="3.4">
+<h2 data-number="3.4" class="anchored" data-anchor-id="data-diversity-and-generalization"><span class="header-section-number">3.4</span> Data diversity and generalization</h2>
+<p>Instruction data can combine rewriting, translation, extraction, classification, and open-ended answering. With task index <span class="math inline">\(j\)</span>, task sampling weights <span class="math inline">\(\alpha_j\)</span>, and <span class="math inline">\(\sum_j\alpha_j=1\)</span>,</p>
+<p><span class="math display">\[
+\mathcal L_{\mathrm{mix}}=\sum_j\alpha_j
+\mathbb E_{(x,y)\sim\mathcal D_j}[\mathcal L_{\mathrm{SFT}}(\theta;x,y)].
+\]</span></p>
+<p>Uniform example sampling from a concatenated dataset favors larger datasets. Uniform task sampling changes the learning problem. Repeated synthetic examples are not independent supervision.</p>
+<p>FLAN studied instruction tuning across model scales, task mixtures, and reasoning data <span class="citation" data-cites="chung2022flan">(<a href="#ref-chung2022flan" role="doc-biblioref"><span class="nocase">Chung et al.</span> 2022</a>)</span>. Self-Instruct generated and filtered instruction examples before tuning <span class="citation" data-cites="wang2023selfinstruct">(<a href="#ref-wang2023selfinstruct" role="doc-biblioref">Y. Wang et al. 2023</a>)</span>. LIMA investigated 1,000 curated examples for a pretrained 65B model <span class="citation" data-cites="zhou2023lima">(<a href="#ref-zhou2023lima" role="doc-biblioref"><span class="nocase">Zhou et al.</span> 2023</a>)</span>. These motivate attention to quality and coverage, not a universal minimum dataset size.</p>
+<p>Use held-out prompt families and, where possible, held-out tasks. Split before generating paraphrases or near-duplicates; otherwise evaluation may measure recognition of a training template.</p>
+</section>
+<section id="why-demonstrations-do-not-specify-every-preference" class="level2" data-number="3.5">
+<h2 data-number="3.5" class="anchored" data-anchor-id="why-demonstrations-do-not-specify-every-preference"><span class="header-section-number">3.5</span> Why demonstrations do not specify every preference</h2>
+<p>A target answer provides a positive example but does not explicitly rank two plausible alternatives. For summarization, a preferred response <span class="math inline">\(y_w\)</span> may preserve a finding and its qualification; a rejected response <span class="math inline">\(y_l\)</span> may be shorter but turn a tentative finding into certainty. Pairwise feedback can express this distinction directly.</p>
+<p><strong>Synthesis.</strong> SFT increases demonstrated-token likelihood under a chosen data distribution and mask. <strong>Next question:</strong> how does “this answer is better” become a differentiable signal?</p>
+</section>
+</section>
+<section id="reward-modeling-from-comparisons" class="level1" data-number="4">
+<h1 data-number="4"><span class="header-section-number">4</span> Reward modeling from comparisons</h1>
+<section id="from-scores-to-preference-probabilities" class="level2" data-number="4.1">
+<h2 data-number="4.1" class="anchored" data-anchor-id="from-scores-to-preference-probabilities"><span class="header-section-number">4.1</span> From scores to preference probabilities</h2>
+<p>Collect triples <span class="math inline">\((x,y_w,y_l)\)</span> with both responses addressing the same prompt. A reward model produces a scalar, for example through a linear head on a final hidden state:</p>
+<p><span class="math display">\[
+r_\phi(x,y)=w^\top h_\phi(x,y)+b.
+\]</span></p>
+<p>The scalar is not a token probability or automatically a calibrated utility. A common pairwise model is</p>
+<p><span id="eq-bt"><span class="math display">\[
+P_\phi(y_w\succ y_l\mid x)
+=\frac{e^{r_w}}{e^{r_w}+e^{r_l}}
+=\sigma(r_w-r_l),
+\quad r_w=r_\phi(x,y_w),\quad r_l=r_\phi(x,y_l).
+\tag{5}\]</span></span></p>
+<p>Comparison-based learning connects early human-feedback RL to summarization and assistant training <span class="citation" data-cites="christiano2017preferences stiennon2020summarize ouyang2022instructgpt">(<a href="#ref-christiano2017preferences" role="doc-biblioref">Christiano et al. 2017</a>; <a href="#ref-stiennon2020summarize" role="doc-biblioref">Stiennon et al. 2020</a>; <a href="#ref-ouyang2022instructgpt" role="doc-biblioref"><span class="nocase">Ouyang et al.</span> 2022</a>)</span>. Under the logistic model, maximum likelihood minimizes</p>
+<p><span id="eq-rm"><span class="math display">\[
+\mathcal L_{\mathrm{RM}}(\phi)
+=\mathbb E_{\mathcal D_{\mathrm{pref}}}
+\left[\log(1+\exp(-(r_w-r_l)))\right].
+\tag{6}\]</span></span></p>
+<p>For <span class="math inline">\(r_w=1.2\)</span> and <span class="math inline">\(r_l=0.4\)</span>, the margin is 0.8, the preference probability is about 0.6900, and the loss is about 0.3711. Writing <span class="math inline">\(d=r_w-r_l\)</span>,</p>
+<p><span class="math display">\[
+\frac{\partial\ell}{\partial d}=\sigma(d)-1,\quad
+\frac{\partial\ell}{\partial r_w}\approx-0.3100,\quad
+\frac{\partial\ell}{\partial r_l}\approx+0.3100.
+\]</span></p>
+<p>The update increases the preferred score relative to the rejected score. Already well-separated pairs have smaller gradients.</p>
+</section>
+<section id="identifiability-and-disagreement" class="level2" data-number="4.2">
+<h2 data-number="4.2" class="anchored" data-anchor-id="identifiability-and-disagreement"><span class="header-section-number">4.2</span> Identifiability and disagreement</h2>
+<p>Adding a common prompt-dependent constant leaves the comparison unchanged: <span class="math inline">\((r_w+c(x))-(r_l+c(x))=r_w-r_l\)</span>. Comparisons identify differences, not an absolute zero of utility. Multiplying rewards by a constant changes the logistic probabilities unless the preference model’s temperature changes too. Reward scale also interacts with the later KL coefficient.</p>
+<p>If repeated judgments prefer <span class="math inline">\(y_a\)</span> with fraction <span class="math inline">\(q\)</span>, use the soft-label loss</p>
+<p><span class="math display">\[
+\ell(d;q)=-q\log\sigma(d)-(1-q)\log(1-\sigma(d)),
+\qquad
+\frac{\partial\ell}{\partial d}=\sigma(d)-q.
+\]</span></p>
+<p>For <span class="math inline">\(q=0.6\)</span>, the unconstrained optimum is <span class="math inline">\(d=\log(0.6/0.4)\approx0.4055\)</span>. An infinite margin would misrepresent this disagreement. A scalar ranking also cannot represent every cyclic or context-dependent judgment pattern.</p>
+<p>Evaluate reward models on held-out prompts and candidate distributions, not merely shuffled pairs from familiar prompts. Comparisons from the same ranked set are statistically related and are not independent prompt observations.</p>
+<p><strong>Synthesis.</strong> Reward learning estimates a comparison rule from an annotation process, not a universal definition of a good answer. <strong>Next question:</strong> how can a generator use this score without exploiting its weaknesses?</p>
+</section>
+</section>
+<section id="rlhf-reward-maximization-with-a-reference-policy" class="level1" data-number="5">
+<h1 data-number="5"><span class="header-section-number">5</span> RLHF: reward maximization with a reference policy</h1>
+<section id="a-finite-example-explains-the-kl-penalty" class="level2" data-number="5.1">
+<h2 data-number="5.1" class="anchored" data-anchor-id="a-finite-example-explains-the-kl-penalty"><span class="header-section-number">5.1</span> A finite example explains the KL penalty</h2>
+<p>Imagine three responses A, B, and C, with reference probabilities <span class="math inline">\((0.5,0.3,0.2)\)</span> and fixed rewards <span class="math inline">\((1,0,-1)\)</span>. Maximizing expected reward alone puts all mass on A. This removes diversity and, with learned rewards, can amplify scoring errors.</p>
+<p>Instead consider</p>
+<p><span id="eq-kl-objective"><span class="math display">\[
+J_x(\pi)=\sum_y\pi(y\mid x)r(x,y)
+-\beta\sum_y\pi(y\mid x)
+\log\frac{\pi(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}.
+\tag{7}\]</span></span></p>
+<p>The second sum is <span class="math inline">\(D_{\mathrm{KL}}(\pi\Vert\pi_{\mathrm{ref}})\)</span>, an expectation under the <strong>current</strong> policy. It is nonnegative, although individual sampled log-ratios can be negative. Training averages <span class="math inline">\(J_x\)</span> over a prompt distribution.</p>
+<p>At <span class="math inline">\(\beta=1\)</span>, the optimum derived below reweights reference probabilities by <span class="math inline">\(\exp(r)\)</span>:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 15%">
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 21%">
+<col style="width: 21%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Response</th>
+<th style="text-align: right;">Reference</th>
+<th style="text-align: right;">Reward</th>
+<th style="text-align: right;">Unnormalized weight</th>
+<th style="text-align: right;">Optimal probability</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A</td>
+<td style="text-align: right;">0.5</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;"><span class="math inline">\(0.5e^1=1.35914\)</span></td>
+<td style="text-align: right;">0.78440</td>
+</tr>
+<tr class="even">
+<td>B</td>
+<td style="text-align: right;">0.3</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"><span class="math inline">\(0.3e^0=0.30000\)</span></td>
+<td style="text-align: right;">0.17314</td>
+</tr>
+<tr class="odd">
+<td>C</td>
+<td style="text-align: right;">0.2</td>
+<td style="text-align: right;"><span class="math inline">\(-1\)</span></td>
+<td style="text-align: right;"><span class="math inline">\(0.2e^{-1}=0.07358\)</span></td>
+<td style="text-align: right;">0.04246</td>
+</tr>
+</tbody>
+</table>
+<p>The normalizer is <span class="math inline">\(Z=1.73272\)</span>. Expected reward is about 0.74194 and KL about 0.19225, giving <span class="math inline">\(J_x\approx0.54969=\log Z\)</span>. The reference has reward 0.3 and KL zero. This is an analytically solved illustration, not a benchmark.</p>
+</section>
+<section id="derive-the-optimum" class="level2" data-number="5.2">
+<h2 data-number="5.2" class="anchored" data-anchor-id="derive-the-optimum"><span class="header-section-number">5.2</span> Derive the optimum</h2>
+<p>Assume a finite response space, positive reference probabilities, <span class="math inline">\(\beta&gt;0\)</span>, and unrestricted choice of <span class="math inline">\(\pi\)</span>. Bounded response length makes the finite-space assumption explicit. Introduce <span class="math inline">\(\lambda\)</span> for <span class="math inline">\(\sum_y\pi_y=1\)</span>:</p>
+<p><span class="math display">\[
+\mathcal F=\sum_y\pi_y r_y
+-\beta\sum_y\pi_y\log\frac{\pi_y}{q_y}
++\lambda\left(\sum_y\pi_y-1\right),
+\qquad q_y=\pi_{\mathrm{ref}}(y\mid x).
+\]</span></p>
+<p>Differentiation gives</p>
+<p><span class="math display">\[
+0=r_y-\beta\left(\log\frac{\pi_y}{q_y}+1\right)+\lambda,
+\qquad
+\pi_y=q_y e^{r_y/\beta}e^{\lambda/\beta-1}.
+\]</span></p>
+<p>Normalization determines the common factor:</p>
+<p><span id="eq-optimum"><span class="math display">\[
+\boxed{\pi^*(y\mid x)=
+\frac{\pi_{\mathrm{ref}}(y\mid x)\exp(r(x,y)/\beta)}{Z(x)}},
+\tag{8}\]</span></span> <span class="math display">\[
+Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)e^{r(x,y)/\beta}.
+\]</span></p>
+<p>Substituting <span class="math inline">\(\log\pi^*=\log\pi_{\mathrm{ref}}+r/\beta-\log Z\)</span> verifies</p>
+<p><span id="eq-kl-check"><span class="math display">\[
+J_x(\pi)=\beta\log Z(x)-\beta D_{\mathrm{KL}}(\pi\Vert\pi^*).
+\tag{9}\]</span></span></p>
+<p>The maximum occurs at <span class="math inline">\(\pi^*\)</span> because KL is nonnegative. For an infinite response space, a finite normalizer and suitable integrability conditions are also needed. A finite neural model need not realize this optimum exactly.</p>
+<p>Larger <span class="math inline">\(\beta\)</span> yields smaller departures from the reference for fixed rewards. As <span class="math inline">\(\beta\)</span> tends to zero, probability concentrates on maximal-reward responses within reference support. Zero reference probability cannot acquire positive mass with finite forward KL. Finite-logit softmax models ordinarily assign positive probabilities, but hard restrictions can introduce zeros.</p>
+<div id="fig-kl-temperature" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-kl-temperature-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="images/kl-temperature.png" class="img-fluid figure-img" style="width:95.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-kl-temperature-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: Exact optimal policies for the three-response example as the KL coefficient varies. Rewards and reference probabilities are fixed; dotted lines show the reference. These curves are calculated from <a href="#eq-optimum" class="quarto-xref">Equation&nbsp;8</a>, not fitted to experimental observations.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="from-sequence-scores-to-policy-gradients" class="level2" data-number="5.3">
+<h2 data-number="5.3" class="anchored" data-anchor-id="from-sequence-scores-to-policy-gradients"><span class="header-section-number">5.3</span> From sequence scores to policy gradients</h2>
+<p>For fixed reward <span class="math inline">\(r_\phi\)</span> and frozen reference, define <span class="math inline">\(\ell_\theta(y)=\log\pi_\theta(y\mid x)-\log\pi_{\mathrm{ref}}(y\mid x)\)</span>. Careful differentiation yields</p>
+<p><span id="eq-policy-gradient"><span class="math display">\[
+\nabla_\theta J_x=
+\mathbb E_{y\sim\pi_\theta}\left[
+\left(r_\phi(x,y)-\beta\ell_\theta(y)\right)
+\nabla_\theta\log\pi_\theta(y\mid x)\right].
+\tag{10}\]</span></span></p>
+<p>An extra term <span class="math inline">\(-\beta\mathbb E[\nabla_\theta\log\pi_\theta]\)</span> initially appears but vanishes because <span class="math inline">\(\sum_y\nabla_\theta\pi_\theta(y\mid x)=\nabla_\theta1=0\)</span>. The reward is held fixed during this update. Discrete sampling prevents ordinary backpropagation through a sampled token identity; the expected objective still has a score-function gradient.</p>
+<p>A baseline <span class="math inline">\(b(x)\)</span> independent of the sampled response can be subtracted without changing the expectation. Well-chosen baselines reduce variance. Token-level methods use state-dependent value estimates to construct advantages.</p>
+<p>The log-ratio decomposes along the trajectory:</p>
+<p><span class="math display">\[
+\ell_\theta(y)=\sum_t\log
+\frac{\pi_\theta(y_t\mid s_t)}
+{\pi_{\mathrm{ref}}(y_t\mid s_t)},
+\qquad s_t=(x,y_{&lt;t}).
+\]</span></p>
+<p>A common construction assigns each token a KL penalty and adds the learned response score at termination. The expected sum of log-ratios equals sequence KL; replacing these terms by absolute or squared log-ratios changes the objective.</p>
+</section>
+<section id="returns-and-advantages-make-credit-assignment-explicit" class="level2" data-number="5.4">
+<h2 data-number="5.4" class="anchored" data-anchor-id="returns-and-advantages-make-credit-assignment-explicit"><span class="header-section-number">5.4</span> Returns and advantages make credit assignment explicit</h2>
+<p>Let <span class="math inline">\(\widetilde r_t\)</span> denote the token reward: a KL penalty at each step plus the response reward on the terminal step. In an undiscounted finite text episode, <span class="math inline">\(\gamma=1\)</span> is a natural choice; more generally <span class="math inline">\(0\leq\gamma\leq1\)</span> controls discounting. The return from state <span class="math inline">\(s_t\)</span> is</p>
+<p><span class="math display">\[
+G_t=\sum_{k=t}^{T}\gamma^{k-t}\widetilde r_k.
+\]</span></p>
+<p>A value model <span class="math inline">\(V_\psi(s_t)\)</span> predicts expected future return, and <span class="math inline">\(\widehat A_t=G_t-V_\psi(s_t)\)</span> compares the sampled outcome with that expectation. For two tokens with penalties <span class="math inline">\((-0.1,-0.2)\)</span> and terminal score 1.0, rewards are <span class="math inline">\((-0.1,0.8)\)</span>. At <span class="math inline">\(\gamma=1\)</span>, returns are <span class="math inline">\((0.7,0.8)\)</span>. If predicted values are <span class="math inline">\((0.5,0.6)\)</span>, the Monte Carlo advantages are <span class="math inline">\((0.2,0.2)\)</span>. Both sampled actions receive positive credit relative to those baselines.</p>
+<p>A common lower-variance construction uses temporal-difference residuals and generalized advantage estimation <span class="citation" data-cites="schulman2016gae">(<a href="#ref-schulman2016gae" role="doc-biblioref">Schulman et al. 2016</a>)</span>:</p>
+<p><span class="math display">\[
+\delta_t=\widetilde r_t+\gamma V_\psi(s_{t+1})-V_\psi(s_t),
+\qquad
+\widehat A_t^{(\lambda)}
+=\sum_{l=0}^{T-t}(\gamma\lambda)^l\delta_{t+l}.
+\]</span></p>
+<p>At actual termination, <span class="math inline">\(V_\psi(s_{T+1})=0\)</span>. In the example, residuals are <span class="math inline">\((0,0.2)\)</span>; <span class="math inline">\(\lambda=1\)</span> recovers <span class="math inline">\((0.2,0.2)\)</span> while <span class="math inline">\(\lambda=0.5\)</span> gives <span class="math inline">\((0.1,0.2)\)</span>. The parameter <span class="math inline">\(\lambda\)</span> trades longer-horizon sampled credit against bootstrapped estimates; it is unrelated to the Lagrange multiplier used earlier. An artificial rollout cutoff is not always a true terminal state, so terminal handling must match the environment.</p>
+</section>
+<section id="ppo-local-optimization-versus-reference-regularization" class="level2" data-number="5.5">
+<h2 data-number="5.5" class="anchored" data-anchor-id="ppo-local-optimization-versus-reference-regularization"><span class="header-section-number">5.5</span> PPO: local optimization versus reference regularization</h2>
+<p>PPO reuses responses sampled from <span class="math inline">\(\pi_{\mathrm{old}}\)</span> for several optimization steps <span class="citation" data-cites="schulman2017ppo">(<a href="#ref-schulman2017ppo" role="doc-biblioref">Schulman et al. 2017</a>)</span>. Its clipped surrogate is</p>
+<p><span id="eq-ppo"><span class="math display">\[
+L_{\mathrm{clip}}(\theta)=\mathbb E_t\left[
+\min\left(\rho_t\widehat A_t,\,
+\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\widehat A_t\right)
+\right],
+\tag{11}\]</span></span> <span class="math display">\[
+\rho_t(\theta)=
+\frac{\pi_\theta(y_t\mid s_t)}
+{\pi_{\mathrm{old}}(y_t\mid s_t)}.
+\]</span></p>
+<p>Here <span class="math inline">\(\widehat A_t\)</span> is a fixed advantage estimate during the policy update, and <span class="math inline">\(\epsilon\)</span> is the clipping width. The surrogate is <strong>maximized</strong>; a minimization implementation negates it. Value regression and optional entropy terms are additional components.</p>
+<p>For <span class="math inline">\(\widehat A_t=2\)</span>, <span class="math inline">\(\rho_t=1.4\)</span>, and <span class="math inline">\(\epsilon=0.2\)</span>, the unclipped term is 2.8 and the clipped term is 2.4. Taking the minimum removes further incentive in this surrogate to increase the ratio. For <span class="math inline">\(\widehat A_t=-2\)</span> and <span class="math inline">\(\rho_t=0.6\)</span>, the terms are <span class="math inline">\(-1.2\)</span> and <span class="math inline">\(-1.6\)</span>; the minimum is <span class="math inline">\(-1.6\)</span>. Clipping is not a hard guarantee that all ratios stay within the interval.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Policy</th>
+<th>Role</th>
+<th>Typical lifetime</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><span class="math inline">\(\pi_{\mathrm{ref}}\)</span></td>
+<td>KL anchor</td>
+<td>Frozen across training</td>
+</tr>
+<tr class="even">
+<td><span class="math inline">\(\pi_{\mathrm{old}}\)</span></td>
+<td>Rollout policy for PPO ratios</td>
+<td>Refreshed between rollout batches</td>
+</tr>
+<tr class="odd">
+<td><span class="math inline">\(\pi_\theta\)</span></td>
+<td>Trainable policy</td>
+<td>Updated during optimization</td>
+</tr>
+</tbody>
+</table>
+<p>PPO-based RLHF involves generation, reward and reference scoring, advantage estimation, and repeated updates. InstructGPT provides a historical application, including an additional pretraining-data objective in its PPO-ptx variant <span class="citation" data-cites="ouyang2022instructgpt">(<a href="#ref-ouyang2022instructgpt" role="doc-biblioref"><span class="nocase">Ouyang et al.</span> 2022</a>)</span>. Our simplified objective isolates reward and KL; it is not a full reproduction of that recipe.</p>
+<p><strong>Synthesis.</strong> RLHF changes the generated-response distribution under a learned score, while reference regularization limits drift. <strong>Next question:</strong> can the optimal-policy relationship turn comparisons directly into a policy loss?</p>
+</section>
+</section>
+<section id="direct-preference-optimization" class="level1" data-number="6">
+<h1 data-number="6"><span class="header-section-number">6</span> Direct preference optimization</h1>
+<section id="eliminate-the-explicit-reward-model" class="level2" data-number="6.1">
+<h2 data-number="6.1" class="anchored" data-anchor-id="eliminate-the-explicit-reward-model"><span class="header-section-number">6.1</span> Eliminate the explicit reward model</h2>
+<p>DPO uses the reward–policy relation in <a href="#eq-optimum" class="quarto-xref">Equation&nbsp;8</a> to parameterize a comparison model directly <span class="citation" data-cites="rafailov2023dpo">(<a href="#ref-rafailov2023dpo" role="doc-biblioref">Rafailov et al. 2023</a>)</span>. Rearranging gives</p>
+<p><span class="math display">\[
+r(x,y)=\beta\log
+\frac{\pi^*(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
++\beta\log Z(x).
+\]</span></p>
+<p>For a trainable policy, define <span class="math inline">\(r_\theta(x,y)=\beta\log[\pi_\theta(y\mid x)/\pi_{\mathrm{ref}}(y\mid x)]+c(x)\)</span>. For responses to the <strong>same prompt</strong>, <span class="math inline">\(c(x)\)</span> cancels. Define</p>
+<p><span class="math display">\[
+u_w=\log\pi_\theta(y_w\mid x)-\log\pi_{\mathrm{ref}}(y_w\mid x),
+\]</span> <span class="math display">\[
+u_l=\log\pi_\theta(y_l\mid x)-\log\pi_{\mathrm{ref}}(y_l\mid x).
+\]</span></p>
+<p>The preference logit is <span class="math inline">\(\Delta_\theta=\beta(u_w-u_l)\)</span> and the loss is</p>
+<p><span id="eq-dpo"><span class="math display">\[
+\boxed{\mathcal L_{\mathrm{DPO}}(\theta)=
+\mathbb E_{\mathcal D_{\mathrm{pref}}}
+\left[-\log\sigma\!\left(\beta(u_w-u_l)\right)\right].}
+\tag{12}\]</span></span></p>
+<p>Computing this loss needs four sequence log-probabilities, not enumeration of all answers. Reference scores remain fixed. Original offline DPO uses existing comparison data without new rollouts inside each training step, a separate reward network, or a PPO value model.</p>
+</section>
+<section id="worked-pair-reproduce-the-lecture-calculation" class="level2" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="worked-pair-reproduce-the-lecture-calculation"><span class="header-section-number">6.2</span> Worked pair: reproduce the lecture calculation</h2>
+<p>These are whole-response probabilities; remaining mass belongs to other responses.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Response</th>
+<th style="text-align: right;">Reference</th>
+<th style="text-align: right;">Current policy</th>
+<th style="text-align: right;">Policy/reference</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Preferred <span class="math inline">\(y_w\)</span></td>
+<td style="text-align: right;">0.25</td>
+<td style="text-align: right;">0.50</td>
+<td style="text-align: right;">2</td>
+</tr>
+<tr class="even">
+<td>Rejected <span class="math inline">\(y_l\)</span></td>
+<td style="text-align: right;">0.25</td>
+<td style="text-align: right;">0.25</td>
+<td style="text-align: right;">1</td>
+</tr>
+</tbody>
+</table>
+<p>At <span class="math inline">\(\beta=1\)</span>,</p>
+<p><span class="math display">\[
+u_w=\log2,\quad u_l=0,\quad \Delta=\log2,
+\]</span> <span class="math display">\[
+\sigma(\Delta)=\frac23,\qquad
+\ell=\log(3/2)\approx0.40547.
+\]</span></p>
+<p>If policy and reference are identical, both log-ratios vanish: <span class="math inline">\(\Delta=0\)</span> and <span class="math inline">\(\ell=\log2\approx0.69315\)</span>. This remains true even if the reference assigns very different probabilities to the responses. DPO measures a relative change from that reference.</p>
+<p>The value <span class="math inline">\(2/3\)</span> is the implied comparison probability, not the 0.50 generation probability in the table.</p>
+</section>
+<section id="gradient-and-a-counterexample" class="level2" data-number="6.3">
+<h2 data-number="6.3" class="anchored" data-anchor-id="gradient-and-a-counterexample"><span class="header-section-number">6.3</span> Gradient and a counterexample</h2>
+<p>Let <span class="math inline">\(g=\nabla_\theta\log\pi_\theta(y_w\mid x)
+-\nabla_\theta\log\pi_\theta(y_l\mid x)\)</span>. Then</p>
+<p><span id="eq-dpo-gradient"><span class="math display">\[
+\nabla_\theta\ell=-\beta\sigma(-\Delta_\theta)\,g.
+\tag{13}\]</span></span></p>
+<p>At initialization the multiplier is <span class="math inline">\(-\beta/2\)</span>. At large positive margins its magnitude approaches zero. Shared parameters still couple many response probabilities.</p>
+<p>A lower pair loss does <strong>not</strong> guarantee an increase in the preferred response’s absolute probability. Starting from reference probabilities <span class="math inline">\((0.25,0.25)\)</span>, take a new policy with <span class="math inline">\((0.20,0.10)\)</span> for preferred and rejected responses. Relative factors are <span class="math inline">\((0.8,0.4)\)</span>; hence <span class="math inline">\(\Delta=\log2\)</span> and loss 0.40547. The preferred response became less likely, but the rejected response fell more.</p>
+</section>
+<section id="assumptions-and-practical-limits" class="level2" data-number="6.4">
+<h2 data-number="6.4" class="anchored" data-anchor-id="assumptions-and-practical-limits"><span class="header-section-number">6.4</span> Assumptions and practical limits</h2>
+<p>The connection assumes the logistic comparison model, the KL-regularized objective, sufficient reference support, and a useful policy class. Ideal-optimum equivalence does not imply identical finite-data behavior for DPO and PPO. Optimization error, label noise, capacity, and training-pair coverage matter.</p>
+<p>The coefficient <span class="math inline">\(\beta\)</span> multiplies the DPO logit but penalizes KL in the reward-maximization formulation. This follows from the reward–policy reparameterization. Observed KL in a finite DPO run need not vary monotonically with <span class="math inline">\(\beta\)</span> at a fixed update count: margin saturation, learning rate, and data interact.</p>
+</section>
+</section>
+<section id="implementation-score-the-right-tokens" class="level1" data-number="7">
+<h1 data-number="7"><span class="header-section-number">7</span> Implementation: score the right tokens</h1>
+<p>The following framework-neutral pseudocode specifies tensor alignment. Actual libraries may perform shifting internally.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> response_logprob(model, tokens, attention_mask, response_mask):</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Each row: prompt + response + padding.</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="co"># response_mask marks target positions, including EOS if used.</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    logits <span class="op">=</span> model(tokens, attention_mask).logits</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    next_logp <span class="op">=</span> log_softmax(logits[:, :<span class="op">-</span><span class="dv">1</span>, :], dim<span class="op">=-</span><span class="dv">1</span>)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    targets <span class="op">=</span> tokens[:, <span class="dv">1</span>:]</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    token_logp <span class="op">=</span> gather(next_logp, targets)</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    active <span class="op">=</span> response_mask[:, <span class="dv">1</span>:] <span class="op">&amp;</span> attention_mask[:, <span class="dv">1</span>:]</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (token_logp <span class="op">*</span> active).<span class="bu">sum</span>(dim<span class="op">=-</span><span class="dv">1</span>)</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>chosen <span class="op">=</span> response_logprob(policy, chosen_tokens, chosen_attn, chosen_mask)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>rejected <span class="op">=</span> response_logprob(policy, reject_tokens, reject_attn, reject_mask)</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> no_grad():</span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    ref_chosen <span class="op">=</span> response_logprob(reference, chosen_tokens,</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>                                  chosen_attn, chosen_mask)</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>    ref_rejected <span class="op">=</span> response_logprob(reference, reject_tokens,</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>                                    reject_attn, reject_mask)</span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>margin <span class="op">=</span> beta <span class="op">*</span> ((chosen <span class="op">-</span> ref_chosen) <span class="op">-</span> (rejected <span class="op">-</span> ref_rejected))</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>loss <span class="op">=</span> softplus(<span class="op">-</span>margin).mean()</span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>loss.backward()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Use stable log-softmax and softplus operations rather than multiplying token probabilities or naively taking the logarithm of a sigmoid. Both responses must use the same serialized prompt and tokenizer conventions under policy and reference. Each response is conditioned on <strong>its own</strong> prefix; rejected tokens must not be scored after preferred tokens.</p>
+<p>Original sequence-level DPO uses summed response log-probabilities. Dividing each sum by response length changes the objective and its sequence-likelihood interpretation. Ignore padding and apply a consistent termination convention. Inspect tokenized examples: truncation may remove the decisive part of a preference pair.</p>
+<p>Useful invariants: identical policy/reference scores give zero margins; swapping winner and loser flips the margin; masked padding leaves scores unchanged; and a hand-computed two-token example agrees with the scorer. A smoothly falling training loss does not rule out an alignment bug.</p>
+</section>
+<section id="evidence-evaluation-and-failure-modes" class="level1" data-number="8">
+<h1 data-number="8"><span class="header-section-number">8</span> Evidence, evaluation, and failure modes</h1>
+<section id="interpret-results-within-their-settings" class="level2" data-number="8.1">
+<h2 data-number="8.1" class="anchored" data-anchor-id="interpret-results-within-their-settings"><span class="header-section-number">8.1</span> Interpret results within their settings</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Study</th>
+<th>Setting</th>
+<th>Supported conclusion</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GPT-3 <span class="citation" data-cites="brown2020fewshot">(<a href="#ref-brown2020fewshot" role="doc-biblioref"><span class="nocase">Brown et al.</span> 2020</a>)</span></td>
+<td>Fixed-weight prompting across tasks</td>
+<td>Context demonstrations can alter performance</td>
+</tr>
+<tr class="even">
+<td>FLAN <span class="citation" data-cites="chung2022flan">(<a href="#ref-chung2022flan" role="doc-biblioref"><span class="nocase">Chung et al.</span> 2022</a>)</span></td>
+<td>Instruction mixtures and model families</td>
+<td>Instruction supervision can improve transfer</td>
+</tr>
+<tr class="odd">
+<td>InstructGPT <span class="citation" data-cites="ouyang2022instructgpt">(<a href="#ref-ouyang2022instructgpt" role="doc-biblioref"><span class="nocase">Ouyang et al.</span> 2022</a>)</span></td>
+<td>Human comparisons on the study’s prompts</td>
+<td>1.3B InstructGPT outputs were preferred to 175B GPT-3 outputs in that setting</td>
+</tr>
+<tr class="even">
+<td>DPO <span class="citation" data-cites="rafailov2023dpo">(<a href="#ref-rafailov2023dpo" role="doc-biblioref">Rafailov et al. 2023</a>)</span></td>
+<td>Sentiment, summarization, dialogue</td>
+<td>Direct comparison training is a practical alternative to the tested RL baselines</td>
+</tr>
+<tr class="odd">
+<td>Overoptimization <span class="citation" data-cites="gao2022overoptimization">(<a href="#ref-gao2022overoptimization" role="doc-biblioref">Gao et al. 2022</a>)</span></td>
+<td>Synthetic labels from a fixed “gold” reward model</td>
+<td>Proxy optimization can reduce gold-model scores</td>
+</tr>
+</tbody>
+</table>
+<p>These are historical experiments, not a current ranking. The InstructGPT result does not imply smaller models are generally more capable. Gao et al.’s gold model is a stand-in for human evaluation, not ground truth about human values.</p>
+<p>MMLU measures multiple-choice accuracy over 57 subjects <span class="citation" data-cites="hendrycks2021mmlu">(<a href="#ref-hendrycks2021mmlu" role="doc-biblioref">Hendrycks et al. 2021</a>)</span>. BIG-bench collects diverse language tasks <span class="citation" data-cites="srivastava2023bigbench">(<a href="#ref-srivastava2023bigbench" role="doc-biblioref"><span class="nocase">Srivastava et al.</span> 2023</a>)</span>. Neither alone measures all of instruction adherence, factuality, calibration, and interactive performance.</p>
+<p>For <span class="math inline">\(N\)</span> binary-scored items, accuracy is <span class="math inline">\(\widehat a=N^{-1}\sum_i\mathbf1[\widehat y_i=y_i]\)</span>. For independent comparisons without ties, an approximate win-rate standard error is <span class="math inline">\(\sqrt{\widehat p(1-\widehat p)/N}\)</span>. At <span class="math inline">\(\widehat p=0.60\)</span> and <span class="math inline">\(N=100\)</span>, this is 0.049; a rough normal 95% interval is <span class="math inline">\(0.60\pm0.096\)</span>. Correlated judgments, repeated ratings, ties, or small samples require more suitable analyses, such as resampling at the prompt level.</p>
+<p>Report prompt sets, model versions, decoding settings, answer extraction, tie handling, judge instructions, and uncertainty. Randomize response order. Inspect results by task and response length. Judge preferences may reflect style or position bias; win rate is not factual accuracy.</p>
+</section>
+<section id="reward-hacking-is-a-proxy-problem" class="level2" data-number="8.2">
+<h2 data-number="8.2" class="anchored" data-anchor-id="reward-hacking-is-a-proxy-problem"><span class="header-section-number">8.2</span> Reward hacking is a proxy problem</h2>
+<p>In CoastRunners, a boat earned game points by repeatedly collecting targets rather than finishing the race <span class="citation" data-cites="openai2016reward">(<a href="#ref-openai2016reward" role="doc-biblioref">OpenAI 2016</a>)</span>. This illustrates a <strong>designed reward</strong> failing to express an intended goal, not an experiment showing failure of human-preference training.</p>
+<p>Comparisons can help specify hard-to-code behaviors <span class="citation" data-cites="christiano2017preferences">(<a href="#ref-christiano2017preferences" role="doc-biblioref">Christiano et al. 2017</a>)</span>, but the learned predictor of judgments is another proxy. A fluent unsupported claim may outrank a cautious correct answer if the comparison process rewards confidence.</p>
+<p>Write <span class="math inline">\(r_\phi(x,y)=r_{\mathrm{target}}(x,y)+e(x,y)\)</span>. On the original candidate distribution, errors might average near zero. Selecting unusually high <span class="math inline">\(r_\phi\)</span> can also select unusually positive <span class="math inline">\(e\)</span>. Low average reward-model error before optimization does not guarantee reliability after the policy moves.</p>
+<p>KL can limit movement but cannot certify truth. Independent evaluation, fresh feedback on generated responses, and task-specific verification remain necessary. DPO removes an explicit reward-network stage; it does not remove biased judgments or distribution shift.</p>
+</section>
+<section id="preference-is-not-universal" class="level2" data-number="8.3">
+<h2 data-number="8.3" class="anchored" data-anchor-id="preference-is-not-universal"><span class="header-section-number">8.3</span> Preference is not universal</h2>
+<p>Annotators may value different detail levels, styles, or interpretations of ambiguous instructions. A pooled scalar model compresses those differences. Distinguish factual disagreement, goal disagreement, and stylistic disagreement before treating all of them as noise.</p>
+<p>“Alignment” in a paper may mean agreement with a particular preference dataset. It is not a proof that the model is always truthful, safe, or representative of every user.</p>
+<p><strong>Synthesis.</strong> Optimize a specified signal, then evaluate the behavior that matters using independent evidence. <strong>Next question:</strong> what if the missing ingredient is external information or the ability to act?</p>
+</section>
+</section>
+<section id="outlook-rag-and-agentic-systems" class="level1" data-number="9">
+<h1 data-number="9"><span class="header-section-number">9</span> Outlook: RAG and agentic systems</h1>
+<p>Post-training does not ensure that the model has an updated document, can verify a source, or can observe an action’s result.</p>
+<p><strong>Retrieval-augmented generation (RAG)</strong> supplies external documents to inform generation <span class="citation" data-cites="lewis2020rag">(<a href="#ref-lewis2020rag" role="doc-biblioref"><span class="nocase">Lewis et al.</span> 2020</a>)</span>. For a question about an updated course policy, retrieving the policy is a different intervention from making an unsupported answer more confident. Retrieval relevance and whether evidence supports the generated claim become separate evaluation questions.</p>
+<p><strong>Agentic systems</strong> add an action–observation loop. A model proposes a tool action, the environment returns an observation, and the next decision uses the updated history. ReAct is an early research example combining reasoning and actions <span class="citation" data-cites="yao2023react">(<a href="#ref-yao2023react" role="doc-biblioref">Yao et al. 2023</a>)</span>. Generating an action is not evidence that it succeeded; the observation matters.</p>
+<div id="fig-system-outlook" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-system-outlook-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="images/system-outlook.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-system-outlook-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;4: Retrieved evidence supplies context; tool actions return observations to a decision loop. Post-training supplies the policy, while the surrounding system determines available evidence and feedback.
+</figcaption>
+</figure>
+</div>
+<p>These topics preview possible future lectures, not additional completed chapters or a commitment to cover them this year. The question to carry forward is: <strong>how should we evaluate an assistant whose success depends on evidence and actions outside its generated text?</strong></p>
+</section>
+<section id="essential-distinctions-and-further-study" class="level1" data-number="10">
+<h1 data-number="10"><span class="header-section-number">10</span> Essential distinctions and further study</h1>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Method</th>
+<th>Signal</th>
+<th>Updated object</th>
+<th>Limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>In-context learning</td>
+<td>Prompt demonstrations</td>
+<td>Context and activations</td>
+<td>No persistent weight update</td>
+</tr>
+<tr class="even">
+<td>SFT</td>
+<td>Demonstrated tokens</td>
+<td>Policy parameters</td>
+<td>Learns the supplied target distribution</td>
+</tr>
+<tr class="odd">
+<td>Reward modeling</td>
+<td>Pairwise judgments</td>
+<td>Reward parameters</td>
+<td>Predicts an annotation process</td>
+</tr>
+<tr class="even">
+<td>PPO-based RLHF</td>
+<td>Reward on generated responses</td>
+<td>Policy and usually value estimator</td>
+<td>Can exploit reward errors</td>
+</tr>
+<tr class="odd">
+<td>Offline DPO</td>
+<td>Preference pairs and reference scores</td>
+<td>Policy parameters</td>
+<td>Relative margins do not ensure absolute quality</td>
+</tr>
+</tbody>
+</table>
+<p>A reading route: GPT-3 for conditioning without updates; FLAN for instruction transfer; InstructGPT and the summarization paper for human-feedback pipelines; PPO for its surrogate; then DPO’s mathematical appendices for the reward–policy relationship. Read Gao et al.&nbsp;alongside optimization methods to keep proxy failure in view. RAG and ReAct belong to the next stage.</p>
+<section id="exercises-with-brief-answers" class="level2" data-number="10.1">
+<h2 data-number="10.1" class="anchored" data-anchor-id="exercises-with-brief-answers"><span class="header-section-number">10.1</span> Exercises with brief answers</h2>
+<ol type="1">
+<li><p><strong>Masking:</strong> does removing prompt losses make prompt embeddings untrainable?<br>
+<strong>Answer:</strong> no; response losses backpropagate through computations using the prompt.</p></li>
+<li><p><strong>Offsets:</strong> add 7 to both scores <span class="math inline">\((1.2,0.4)\)</span>. What changes?<br>
+<strong>Answer:</strong> neither the margin 0.8 nor the preference probability changes.</p></li>
+<li><p><strong>Scale:</strong> multiply both <span class="math inline">\(r\)</span> and <span class="math inline">\(\beta\)</span> by 3 in <a href="#eq-optimum" class="quarto-xref">Equation&nbsp;8</a>.<br>
+<strong>Answer:</strong> <span class="math inline">\(r/\beta\)</span> and the optimal policy remain unchanged.</p></li>
+<li><p><strong>Initialization:</strong> the reference prefers the chosen answer ten times more than the rejected one. What is DPO’s initial margin when the policy equals the reference?<br>
+<strong>Answer:</strong> zero; both policy/reference ratios are one.</p></li>
+<li><p><strong>Two policies:</strong> why not replace <span class="math inline">\(\pi_{\mathrm{ref}}\)</span> everywhere by <span class="math inline">\(\pi_{\mathrm{old}}\)</span>?<br>
+<strong>Answer:</strong> the rollout distribution and long-term regularization anchor have different roles; replacing one changes the objective.</p></li>
+<li><p><strong>Evaluation:</strong> reward rises while factuality falls. Is this a contradiction?<br>
+<strong>Answer:</strong> no; the optimized score and independently measured factuality differ.</p></li>
+</ol>
+</section>
+</section>
+<section id="references" class="level1 unnumbered">
+<h1 class="unnumbered">References</h1>
+<div id="refs" class="references csl-bib-body hanging-indent" role="list">
+<div id="ref-brown2020fewshot" class="csl-entry" role="listitem">
+<span class="nocase">Brown, Tom B., Benjamin Mann, Nick Ryder, et al.</span> 2020. <em>Language Models Are Few-Shot Learners</em>. <a href="https://arxiv.org/abs/2005.14165">https://arxiv.org/abs/2005.14165</a>.
+</div>
+<div id="ref-christiano2017preferences" class="csl-entry" role="listitem">
+Christiano, Paul, Jan Leike, Tom B. Brown, Miljan Martic, Shane Legg, and Dario Amodei. 2017. <em>Deep Reinforcement Learning from Human Preferences</em>. <a href="https://arxiv.org/abs/1706.03741">https://arxiv.org/abs/1706.03741</a>.
+</div>
+<div id="ref-chung2022flan" class="csl-entry" role="listitem">
+<span class="nocase">Chung, Hyung Won, Le Hou, Shayne Longpre, et al.</span> 2022. <em>Scaling Instruction-Finetuned Language Models</em>. <a href="https://arxiv.org/abs/2210.11416">https://arxiv.org/abs/2210.11416</a>.
+</div>
+<div id="ref-gao2022overoptimization" class="csl-entry" role="listitem">
+Gao, Leo, John Schulman, and Jacob Hilton. 2022. <em>Scaling Laws for Reward Model Overoptimization</em>. <a href="https://arxiv.org/abs/2210.10760">https://arxiv.org/abs/2210.10760</a>.
+</div>
+<div id="ref-hendrycks2021mmlu" class="csl-entry" role="listitem">
+Hendrycks, Dan, Collin Burns, Steven Basart, et al. 2021. <em>Measuring Massive Multitask Language Understanding</em>. <a href="https://arxiv.org/abs/2009.03300">https://arxiv.org/abs/2009.03300</a>.
+</div>
+<div id="ref-kojima2022zeroshot" class="csl-entry" role="listitem">
+Kojima, Takeshi, Shixiang Shane Gu, Machel Reid, Yutaka Matsuo, and Yusuke Iwasawa. 2022. <em>Large Language Models Are Zero-Shot Reasoners</em>. <a href="https://arxiv.org/abs/2205.11916">https://arxiv.org/abs/2205.11916</a>.
+</div>
+<div id="ref-lewis2020rag" class="csl-entry" role="listitem">
+<span class="nocase">Lewis, Patrick, Ethan Perez, Aleksandra Piktus, et al.</span> 2020. <em>Retrieval-Augmented Generation for Knowledge-Intensive <span>NLP</span> Tasks</em>. <a href="https://arxiv.org/abs/2005.11401">https://arxiv.org/abs/2005.11401</a>.
+</div>
+<div id="ref-openai2016reward" class="csl-entry" role="listitem">
+OpenAI. 2016. <em>Faulty Reward Functions in the Wild</em>. <a href="https://openai.com/index/faulty-reward-functions/">https://openai.com/index/faulty-reward-functions/</a>.
+</div>
+<div id="ref-ouyang2022instructgpt" class="csl-entry" role="listitem">
+<span class="nocase">Ouyang, Long, Jeff Wu, Xu Jiang, et al.</span> 2022. <em>Training Language Models to Follow Instructions with Human Feedback</em>. <a href="https://arxiv.org/abs/2203.02155">https://arxiv.org/abs/2203.02155</a>.
+</div>
+<div id="ref-rafailov2023dpo" class="csl-entry" role="listitem">
+Rafailov, Rafael, Archit Sharma, Eric Mitchell, Stefano Ermon, Christopher D. Manning, and Chelsea Finn. 2023. <em>Direct Preference Optimization: Your Language Model Is Secretly a Reward Model</em>. <a href="https://arxiv.org/abs/2305.18290">https://arxiv.org/abs/2305.18290</a>.
+</div>
+<div id="ref-schulman2016gae" class="csl-entry" role="listitem">
+Schulman, John, Philipp Moritz, Sergey Levine, Michael Jordan, and Pieter Abbeel. 2016. <em>High-Dimensional Continuous Control Using Generalized Advantage Estimation</em>. <a href="https://arxiv.org/abs/1506.02438">https://arxiv.org/abs/1506.02438</a>.
+</div>
+<div id="ref-schulman2017ppo" class="csl-entry" role="listitem">
+Schulman, John, Filip Wolski, Prafulla Dhariwal, Alec Radford, and Oleg Klimov. 2017. <em>Proximal Policy Optimization Algorithms</em>. <a href="https://arxiv.org/abs/1707.06347">https://arxiv.org/abs/1707.06347</a>.
+</div>
+<div id="ref-srivastava2023bigbench" class="csl-entry" role="listitem">
+<span class="nocase">Srivastava, Aarohi, Abhinav Rastogi, Abhishek Rao, et al.</span> 2023. <em>Beyond the Imitation Game: Quantifying and Extrapolating the Capabilities of Language Models</em>. <a href="https://arxiv.org/abs/2206.04615">https://arxiv.org/abs/2206.04615</a>.
+</div>
+<div id="ref-stiennon2020summarize" class="csl-entry" role="listitem">
+Stiennon, Nisan, Long Ouyang, Jeff Wu, et al. 2020. <em>Learning to Summarize from Human Feedback</em>. <a href="https://arxiv.org/abs/2009.01325">https://arxiv.org/abs/2009.01325</a>.
+</div>
+<div id="ref-wang2023selfconsistency" class="csl-entry" role="listitem">
+<span class="nocase">Wang, Xuezhi, Jason Wei, Dale Schuurmans, et al.</span> 2023. <em>Self-Consistency Improves Chain of Thought Reasoning in Language Models</em>. <a href="https://arxiv.org/abs/2203.11171">https://arxiv.org/abs/2203.11171</a>.
+</div>
+<div id="ref-wang2023selfinstruct" class="csl-entry" role="listitem">
+Wang, Yizhong, Yeganeh Kordi, Swaroop Mishra, et al. 2023. <em>Self-Instruct: Aligning Language Models with Self-Generated Instructions</em>. <a href="https://arxiv.org/abs/2212.10560">https://arxiv.org/abs/2212.10560</a>.
+</div>
+<div id="ref-wei2022cot" class="csl-entry" role="listitem">
+<span class="nocase">Wei, Jason, Xuezhi Wang, Dale Schuurmans, et al.</span> 2022. <em>Chain-of-Thought Prompting Elicits Reasoning in Large Language Models</em>. <a href="https://arxiv.org/abs/2201.11903">https://arxiv.org/abs/2201.11903</a>.
+</div>
+<div id="ref-yao2023react" class="csl-entry" role="listitem">
+Yao, Shunyu, Jeffrey Zhao, Dian Yu, et al. 2023. <em><span>ReAct</span>: Synergizing Reasoning and Acting in Language Models</em>. <a href="https://arxiv.org/abs/2210.03629">https://arxiv.org/abs/2210.03629</a>.
+</div>
+<div id="ref-zhou2023lima" class="csl-entry" role="listitem">
+<span class="nocase">Zhou, Chunting, Pengfei Liu, Puxin Xu, et al.</span> 2023. <em><span>LIMA</span>: Less Is More for Alignment</em>. <a href="https://arxiv.org/abs/2305.11206">https://arxiv.org/abs/2305.11206</a>.
+</div>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script>
+(() => {
+  const padding = 24;
+
+  function cropMermaid(svg) {
+    const root = svg.querySelector(":scope > g, g.root");
+    if (!root) return;
+
+    let box;
+    try {
+      box = root.getBBox();
+    } catch (_) {
+      return;
+    }
+
+    if (!box.width || !box.height) return;
+
+    svg.setAttribute(
+      "viewBox",
+      `${box.x - padding} ${box.y - padding} ${box.width + 2 * padding} ${box.height + 2 * padding}`
+    );
+    svg.setAttribute("width", "100%");
+    svg.removeAttribute("height");
+    svg.style.width = "100%";
+    svg.style.height = "auto";
+    svg.style.maxWidth = "100%";
+    svg.style.display = "block";
+    svg.style.marginInline = "auto";
+    svg.dataset.cropped = "true";
+  }
+
+  function cropAllMermaid() {
+    document
+      .querySelectorAll("svg.mermaid-js:not([data-cropped])")
+      .forEach(cropMermaid);
+  }
+
+  const observer = new MutationObserver(cropAllMermaid);
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+
+  window.addEventListener("load", () => {
+    cropAllMermaid();
+    window.setTimeout(cropAllMermaid, 250);
+    window.setTimeout(cropAllMermaid, 1000);
+  });
+})();
+</script>
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/anassbelcaid\.github\.io\/nlp-course-2026\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>Natural Language Processing · Université Abdelmalek Essaâdi</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+<p>Built with Quarto</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+<script src="../../site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>
