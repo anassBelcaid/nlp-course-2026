@@ -1,0 +1,6 @@
+/* Keep the project title proportional to an article, including on phones. */
+#title-block-header .quarto-title h1.title {
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}

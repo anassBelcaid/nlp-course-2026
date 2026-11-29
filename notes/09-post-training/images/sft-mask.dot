@@ -1,0 +1,12 @@
+digraph {
+  graph [rankdir=LR, bgcolor="transparent", pad=0.2, nodesep=0.35, ranksep=0.45, dpi=180];
+  node [shape=box, style="rounded,filled", fillcolor="#eaf3f4", color="#107983", fontname="Noto Sans", fontsize=16, margin="0.2,0.17"];
+  edge [color="#526774", fontname="Noto Sans", fontsize=12];
+  prompt [label="Prompt tokens\nVisible context\nOwn losses masked", fillcolor="#f6efe1"];
+  first [label="Predict Bonjour\np = 0.40\nloss = 0.91629"];
+  gold [label="Append gold Bonjour\nTeacher forcing", fillcolor="#f6efe1"];
+  eos [label="Predict EOS\np = 0.80\nloss = 0.22314"];
+  prompt -> first;
+  first -> gold [style=dashed, label="gold target"];
+  gold -> eos;
+}

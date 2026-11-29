@@ -163,13 +163,34 @@ The course has **ten teaching weeks** followed by **four weeks of student projec
     </ul>
   </td>
 </tr>
-<tr class="era-modern era-start">
+<tr class="era-modern era-start" id="post-training">
   <td>09</td>
   <td><span class="era-label">LLM systems</span></td>
   <td><strong>Post-training Language Models</strong><br><span class="topic-detail">In-context learning, instruction tuning, DPO/RLHF, and open questions</span></td>
-  <td><a class="project-link" href="lectures/09-post-training/index.html">Lecture</a> <span class="resource-pending">Notes</span></td>
-  <td><span class="link-pending">Coming soon</span></td>
-  <td><a class="project-link" href="coding-projects.html">Project 05 · start</a></td>
+  <td><a class="project-link" href="lectures/09-post-training/index.html">Lecture</a> <a class="project-link" href="notes/09-post-training/index.html">Notes</a> <a class="project-link" href="notes/09-post-training/index.pdf">PDF</a></td>
+  <td>
+    <ul class="course-link-list">
+      <li><span class="required-badge">Read</span><a href="https://web.stanford.edu/class/cs224n/slides/cs224n-spr2024-lecture10-prompting-rlhf.pdf">Stanford CS224N · Prompting, instruction tuning, and RLHF</a></li>
+      <li><span class="required-badge">Paper</span><a href="https://arxiv.org/abs/2005.14165">Brown et al. · GPT-3: in-context and few-shot learning</a></li>
+      <li><span class="required-badge">Paper</span><a href="https://arxiv.org/abs/2201.11903">Wei et al. · Chain-of-thought prompting</a></li>
+      <li><span class="required-badge">Paper</span><a href="https://arxiv.org/abs/2210.11416">Chung et al. · FLAN: scaling instruction fine-tuning</a></li>
+      <li><span class="required-badge">Paper</span><a href="https://arxiv.org/abs/2203.02155">Ouyang et al. · InstructGPT: learning from human feedback</a></li>
+      <li><span class="required-badge">Paper</span><a href="https://arxiv.org/abs/2305.18290">Rafailov et al. · DPO: objective and derivation</a></li>
+    </ul>
+    <details>
+      <summary>Further reading · data, RL, and limitations</summary>
+      <ul class="course-link-list">
+        <li><span class="required-badge">Data</span><a href="https://arxiv.org/abs/2212.10560">Wang et al. · Self-Instruct: synthetic instruction data</a></li>
+        <li><span class="required-badge">Data</span><a href="https://arxiv.org/abs/2305.11206">Zhou et al. · LIMA: curated instruction examples</a></li>
+        <li><span class="required-badge">RLHF</span><a href="https://arxiv.org/abs/1706.03741">Christiano et al. · Deep RL from human preferences</a></li>
+        <li><span class="required-badge">RLHF</span><a href="https://arxiv.org/abs/2009.01325">Stiennon et al. · Summarization from human feedback</a></li>
+        <li><span class="required-badge">Math</span><a href="https://arxiv.org/abs/1707.06347">Schulman et al. · PPO: clipped policy updates</a></li>
+        <li><span class="required-badge">Math</span><a href="https://arxiv.org/abs/1506.02438">Schulman et al. · Generalized advantage estimation</a></li>
+        <li><span class="required-badge">Limits</span><a href="https://arxiv.org/abs/2210.10760">Gao et al. · Reward-model overoptimization</a></li>
+      </ul>
+    </details>
+  </td>
+  <td><a class="project-link" href="projects/05-finetuning-lab/index.html">Project 05 · start</a></td>
 </tr>
 <tr class="era-modern">
   <td>10</td>
@@ -177,7 +198,7 @@ The course has **ten teaching weeks** followed by **four weeks of student projec
   <td><strong>Retrieval-Augmented NLP Applications</strong><br><span class="topic-detail">Retrieval, embeddings for search, RAG pipelines, evaluation, and deployment</span></td>
   <td><span class="resource-pending">Lecture</span> <span class="resource-pending">Notes</span></td>
   <td><span class="link-pending">Coming soon</span></td>
-  <td><a class="project-link" href="coding-projects.html">Project 05 · finish</a></td>
+  <td><a class="project-link" href="projects/05-finetuning-lab/index.html">Project 05 · finish</a></td>
 </tr>
 <tr class="era-projects era-start">
   <td>11</td>

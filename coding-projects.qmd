@@ -5,7 +5,7 @@ toc: false
 page-layout: full
 ---
 
-The coding projects turn each major course idea into a working system. Starter code provides the infrastructure so that students can focus on the small number of implementations that matter most.
+The coding projects turn each major course idea into a working system. Early projects provide starter code for focused implementation exercises. Later projects ask you to design experiments, research suitable methods, and justify your choices.
 
 :::{.project-grid}
 
@@ -54,6 +54,23 @@ PROJECT 03 · THREE SESSIONS
 Build and compare character-level RNN, LSTM, GRU, and Transformer models—then transfer them from baby names to recipe generation.
 
 `RNNs`{.project-tag} `Generation`{.project-tag} `PyTorch`{.project-tag}
+:::
+:::
+
+
+:::{.project-card}
+[![Conversation turns becoming a concise summary that preserves key details](projects/05-finetuning-lab/images/thumbnail.png){.project-preview style="object-fit: contain; background: #faf6ed;"}](projects/05-finetuning-lab/index.qmd)
+
+:::{.project-card-body}
+:::{.project-number}
+PROJECT 05 · EXPERIMENTAL STUDY
+:::
+
+### [Fine-Tuning a Dialogue Summarizer](projects/05-finetuning-lab/index.qmd)
+
+Investigate how fine-tuning changes summary quality and faithfulness, then compare full training with parameter-efficient adaptation using Hugging Face.
+
+`Fine-tuning`{.project-tag} `LoRA`{.project-tag} `Evaluation`{.project-tag}
 :::
 :::
 

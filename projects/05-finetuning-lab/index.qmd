@@ -1,0 +1,94 @@
+---
+title: "Project 05 · Fine-Tuning a Dialogue Summarizer"
+description: "Investigate how fine-tuning and parameter-efficient adaptation affect the quality, faithfulness, and computational cost of dialogue summarization."
+image: images/thumbnail.png
+toc: true
+toc-depth: 2
+page-layout: article
+css: project.css
+---
+
+Conversations contain useful information spread across multiple speakers, questions, corrections, and repetitions. A good summary must identify what matters, preserve who said or agreed to what, and express the outcome concisely without inventing details. Producing fluent text is only part of the challenge: the summary must remain faithful to the original conversation.
+
+In this project, you will use the **Hugging Face ecosystem** to adapt a pretrained language model for dialogue summarization. You will first examine the model's existing capabilities, then investigate whether fine-tuning improves its summaries. You will also explore how training-data quantity and the choice of adaptation method affect quality and computational cost.
+
+The expected result is a **working summarization system accompanied by a justified experimental comparison**. Your conclusions should explain **what improved, what did not, and what evidence supports your findings**. Improvements are not guaranteed: a careful analysis of an unsuccessful experiment is valuable. You are responsible for researching suitable tools, selecting your experimental setup, and explaining your decisions.
+
+![](images/thumbnail.png){width=640 fig-align="center" fig-alt="Several conversation turns pass through a language model into a concise summary, preserving details about dates, places, and participants."}
+
+## Questions to investigate
+
+Your investigation should connect experimental choices to observable results. For each task, explain what you tested, present the evidence, and distinguish what you observed from what you infer. You choose the model, data, methods, and experimental budget; justify these choices and make the comparisons fair.
+
+### 1. What can the original model already do?
+
+Establish a reference point before updating any model parameters. Choose a pretrained checkpoint and examine whether its summaries are useful for the type of conversations in your dataset. A useful summary should capture the main events or decisions, remain concise, and preserve the meaning of the exchange.
+
+- Why is this checkpoint a reasonable starting point for your task and available hardware? Has it already undergone instruction tuning or training related to summarization, and how does that affect your interpretation of the baseline?
+- What information does the model preserve or omit? Does it confuse speakers, change a decision, or introduce details that are absent from the conversation?
+- How will you define and measure the baseline's performance so that later models can be compared with it under the same conditions?
+
+**Expected output:** a justified model choice, an initial evaluation, and a small set of annotated examples showing both successful and unsuccessful summaries. Present the original dialogue alongside each generated summary so that a reader can assess your observations. Record the generation settings used for this baseline.
+
+### 2. What should the model learn from the data?
+
+Investigate what your dataset actually teaches. A dialogue and its reference summary express a particular choice about what is important, how much detail to retain, and how to describe the speakers. These choices may not be consistent across all examples.
+
+- What kinds of conversations does the dataset contain, and how well do they represent the task you want your system to perform? What differences do you observe in dialogue length, number of speakers, and summary detail?
+- Are the reference summaries faithful and informative? Identify examples that are ambiguous, incomplete, or otherwise difficult to use as supervision, and explain how you decide whether they are suitable.
+- What text is supplied to the model, and what text is the learning target? How will you handle examples that exceed the model's input limits, and what information might be lost?
+- How will you separate training, model selection, and final evaluation? What evidence can you provide that repeated or closely related examples do not undermine this separation?
+
+**Expected output:** a concise dataset profile with relevant statistics, representative examples, and a justified account of your data preparation and splits. Make the input and target of at least one prepared example inspectable. Explain the consequences of your choices rather than listing preprocessing operations alone.
+
+### 3. Does fine-tuning improve the summaries?
+
+Adapt the model to the task and investigate what changes. The goal is to establish whether training produces useful improvements on unseen conversations, rather than only making the model better at reproducing its training examples.
+
+- How will you determine whether learning is progressing and select the model to evaluate? What would indicate that further training is no longer helping?
+- How does the amount of training data affect performance? Design a comparison using different data quantities, and explain which other experimental conditions must remain comparable for your conclusion to be meaningful.
+- Which baseline errors become less frequent after fine-tuning? Do new errors appear, or do some summaries become less informative even when an aggregate score improves?
+- How strong is the evidence for the differences you observe? Could variation in the selected data or the training run change your conclusion?
+
+**Expected output:** documented fine-tuning experiments, training and validation curves, and a comparison of the baseline with models trained on different data quantities. Include before-and-after summaries for the same held-out dialogues, and explain both improvements and regressions. A lack of improvement is an acceptable finding when supported by a sound experiment.
+
+### 4. Can similar improvements be achieved with fewer resources?
+
+Investigate whether updating fewer parameters can provide a useful alternative to full fine-tuning. Use a parameter-efficient approach such as LoRA, and compare its practical costs and resulting behavior with your fully fine-tuned model.
+
+- What changes during training in each approach, and what remains fixed? How many parameters are trainable, and what proportion of the original model does this represent?
+- What should remain comparable between the two experiments? If resource limits require different settings, how do those differences limit the conclusions you can draw?
+- How do the approaches compare in summary quality, training time, memory use, and the size of the saved adaptation? Which costs did you measure directly, and which, if any, could you only estimate?
+- Which approach would you choose under a limited training budget, and what evidence supports that choice? Does the cheaper approach preserve the improvements that matter for your task?
+
+**Expected output:** a comparison table covering quality and resource use, a record of the hardware and experimental conditions, and an evidence-based recommendation. Explain any differences between the methods that prevent a strictly controlled comparison.
+
+### 5. Are the resulting summaries genuinely better?
+
+Evaluate the final systems using evidence that goes beyond training loss. Your evaluation should make it possible to distinguish fluent summaries from summaries that correctly represent the conversation.
+
+- Which automatic measures are appropriate, what does each measure capture, and what important errors might it miss?
+- What criteria will you use for human inspection? How will you assess factual consistency, coverage of important information, speaker attribution, and conciseness in a consistent way?
+- Where do automatic scores agree with your judgments, and where do they disagree? Show concrete examples rather than relying only on average scores.
+- On which kinds of conversations does each model struggle? What can your final evaluation support, and what remains uncertain because of the dataset, sample size, or experimental budget?
+
+**Expected output:** a final comparison on held-out data, a clearly described human-evaluation rubric, and an error analysis illustrated with actual model outputs. End with a balanced conclusion about whether fine-tuning was worthwhile and which limitations remain.
+
+## Starting points
+
+These resources offer possible starting points; justify the choices you make for your own experiments.
+
+- [DialogSum](https://huggingface.co/datasets/knkarthick/dialogsum): a possible dialogue-summary dataset.
+- [FLAN-T5-small](https://huggingface.co/google/flan-t5-small): a possible starting checkpoint, already instruction-tuned.
+- [Hugging Face summarization guide](https://huggingface.co/docs/transformers/tasks/summarization): background on the training workflow.
+- [Hugging Face PEFT documentation](https://huggingface.co/docs/peft/index): resources for parameter-efficient adaptation.
+- [Hu et al. · LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685): the principle behind low-rank adaptation.
+- [Course notes · Post-training Language Models](../../notes/09-post-training/index.qmd): objectives, evaluation, and limitations.
+
+## Deliverables
+
+Submit a **reproducible implementation** and a **short technical report** organized around the five questions above.
+
+Your implementation should make it possible to reproduce the main experiments and generate summaries with your selected model. Document the environment, model and dataset versions, configurations, and how to load the saved model or adapter.
+
+Your report should bring together the dataset profile, experimental comparisons, learning curves, resource measurements, and annotated outputs. State which model you would retain, why you would retain it, and what further evidence would be needed to strengthen your conclusions. Clear experimental reasoning matters more than a positive result or a large number of training runs.

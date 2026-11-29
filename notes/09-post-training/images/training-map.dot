@@ -1,0 +1,25 @@
+digraph {
+  graph [rankdir=TB, bgcolor="transparent", pad=0.2, nodesep=0.35, ranksep=0.45, dpi=180];
+  node [shape=box, style="rounded,filled", fillcolor="#eaf3f4", color="#107983", fontname="Noto Sans", fontsize=16, margin="0.18,0.14"];
+  edge [color="#526774", arrowsize=0.7, fontname="Noto Sans", fontsize=12];
+  base [label="Pretrained policy"];
+  prompt [label="Prompt + demonstrations\nFixed weights", fillcolor="#f6efe1"];
+  sft [label="SFT\nDemonstrated responses"];
+  prefs [label="Pairwise judgments", fillcolor="#f6efe1"];
+  rm [label="Learn reward model"];
+  rl [label="RL + reference KL"];
+  dpo [label="DPO\nPolicy/reference likelihoods"];
+  eval [label="Evaluate resulting behavior\nPreference is not truth", fillcolor="#17364a", fontcolor=white];
+  base -> prompt;
+  base -> sft [label="update weights"];
+  sft -> rl [label="initialize"];
+  sft -> dpo [label="initialize"];
+  prefs -> rm;
+  rm -> rl;
+  prefs -> dpo;
+  prompt -> eval;
+  rl -> eval;
+  dpo -> eval;
+  {rank=same; prompt; sft; prefs;}
+  {rank=same; rl; dpo;}
+}

@@ -1,0 +1,608 @@
+---
+title: "Post-training Language Models"
+subtitle: "Chapter 9 · Objectives, derivations, and limits"
+author: "Dr. A. Belcaid"
+description: "A technical report on in-context learning, response-masked SFT, reward modeling, KL-regularized RLHF, PPO, DPO, and evaluation."
+bibliography: ../references.bib
+format:
+  pdf:
+    toc-depth: 2
+    header-includes:
+      - "\\usepackage{needspace}"
+---
+
+:::{.course-note-masthead .content-visible when-format="html"}
+![](../../images/uae-logo.png)
+
+CS 351 · Introduction to Natural Language Processing<br>
+Chapter 9 · Post-training language models
+
+[Download the PDF](index.pdf){.btn .btn-primary}
+:::
+
+# Scope and central question
+
+A language model can assign high probability to a plausible continuation without producing the answer a user wanted. After “Translate hello into French,” a base model could continue a list of exercises instead of answering. Pretraining makes many useful behaviors possible; it does not uniquely specify which behavior should be selected in an interaction.
+
+This report develops the distinction between **conditioning a fixed model**, **learning from demonstrated answers**, and **learning from comparisons**. It assumes familiarity with autoregressive Transformers, cross-entropy, gradients, and the pretraining objectives of Chapter 8. The equations define their symbols, the numerical examples expose intermediate quantities, and the final sections discuss what the objectives cannot guarantee.
+
+The main development concerns decoder-only models. Encoder–decoder instruction tuning uses the same conditional-likelihood principle with a different input architecture. Unless identified as a published result, numerical values are instructor-created illustrations, not measurements of a deployed model. Logarithms are natural; losses are in nats.
+
+![Prompting changes the context of a fixed model. SFT updates a policy from demonstrated answers. Preferences can update that policy through a learned reward and RL, or directly through DPO.](images/training-map.png){#fig-training-map width=100%}
+
+## Notation and the object being optimized
+
+Let $x$ contain the instruction, supplied input, and conversation history. A response is $y=(y_1,\ldots,y_T)$, including an end-of-sequence token when termination is modeled. The model is also a **policy**, because it selects the next token:
+
+$$
+\pi_\theta(y\mid x)=\prod_{t=1}^{T}\pi_\theta(y_t\mid x,y_{<t}),
+\qquad
+\log\pi_\theta(y\mid x)=\sum_{t=1}^{T}\log\pi_\theta(y_t\mid x,y_{<t}).
+$$ {#eq-response-likelihood}
+
+| Symbol | Meaning |
+|---|---|
+| $\theta$ | Trainable policy parameters |
+| $\pi_{\mathrm{ref}}$ | Frozen reference policy, often the SFT checkpoint |
+| $\pi_{\mathrm{old}}$ | Policy that generated the current PPO batch |
+| $\mathcal D_{\mathrm{SFT}}$ | Demonstrated prompt–response pairs |
+| $\mathcal D_{\mathrm{pref}}$ | Triples $(x,y_w,y_l)$: preferred and rejected responses |
+| $r_\phi(x,y)$ | Scalar learned reward, with parameters $\phi$ |
+| $\beta>0$ | Coefficient of the reference-policy KL penalty |
+| $\sigma(u)$ | Logistic function $1/(1+\exp(-u))$ |
+
+A response probability is not a correctness probability. It is the probability of generating that exact token sequence under a specified context and policy. Long answers commonly have very small sequence probabilities; computations therefore use summed log-probabilities.
+
+# In-context learning: adaptation through the input
+
+## A concrete translation example
+
+Compare two inputs to the same checkpoint:
+
+~~~text
+Zero-shot:
+Translate English into French.
+English: hello
+French:
+
+Few-shot:
+Translate English into French.
+English: thank you
+French: merci
+English: goodbye
+French: au revoir
+English: hello
+French:
+~~~
+
+The demonstrations specify a task and format. Let $C=((x_1,y_1),\ldots,(x_k,y_k))$ be the examples serialized into the prompt. Prediction uses $\pi_\theta(y\mid C,x)$.
+
+The forward pass changes its activations because its input changed. Ordinary in-context learning does **not** perform an optimizer update $\theta\leftarrow\theta-\eta\nabla_\theta\mathcal L$. “Zero-shot” means no task demonstrations in the evaluation prompt; it does not mean the model was never pretrained or instruction-tuned. A tuned model can still be evaluated zero-shot.
+
+GPT-3 established a broad empirical study of this setup across tasks and model sizes [@brown2020fewshot]. Its results are evidence for particular models and evaluations, not a theorem that adding demonstrations always helps. Example selection, ordering, label conventions, and context length can all change the conditional distribution.
+
+## Intermediate reasoning as generated context
+
+Suppose the question is: “A bag contains 3 red and 5 blue marbles. We add 2 red marbles. How many marbles are there now?” An inspectable solution is $3+5=8$, followed by $8+2=10$. Showing intermediate arithmetic can specify the procedure more clearly than showing only “10.”
+
+If $z$ denotes an intermediate explanation and $a$ the final answer,
+
+$$
+p_\theta(z,a\mid x)=p_\theta(z\mid x)p_\theta(a\mid x,z),
+\qquad
+p_\theta(a\mid x)=\sum_z p_\theta(z,a\mid x).
+$$
+
+Generating one explanation is not exact marginalization over explanations. A mistaken early step can become context for later mistakes. Chain-of-thought demonstrations improved several arithmetic, symbolic, and commonsense evaluations in @wei2022cot. Zero-shot reasoning prompts were investigated separately by @kojima2022zeroshot. Neither result makes a fluent explanation a proof of correctness.
+
+Self-consistency samples multiple solution paths and aggregates their extracted answers [@wang2023selfconsistency]. For sampled answers $(10,10,12,10,8)$, majority voting selects 10 with frequency $3/5$. This is an answer frequency under that procedure, not a calibrated 60% probability of truth. Correlated mistakes can dominate all samples.
+
+## What prompting changes
+
+Prompting can expose a format, select a behavior, or provide missing information within the context window. It does not persistently update the checkpoint, and demonstrations consume inference-time context. If a repeated behavior should survive without repeating its examples, training is a natural next step.
+
+**Synthesis.** In-context learning changes the conditioning information in @eq-response-likelihood while keeping $\theta$ fixed. **Next question:** how can a demonstrated response become more probable across future interactions?
+
+# Supervised fine-tuning: learning demonstrated responses
+
+## From one answer to token-level supervision
+
+Use the lecture's example: prompt $x$ is “Translate hello into French”; response $y$ is “Bonjour” followed by EOS. For this teaching example, Bonjour and EOS each occupy one token.
+
+The response-only negative log-likelihood is
+
+$$
+\mathcal L_{\mathrm{SFT}}(\theta;x,y)
+=-\sum_{t=1}^{T}\log\pi_\theta(y_t\mid x,y_{<t}).
+$$ {#eq-sft}
+
+:::{.callout-note}
+## PAUSE: identify the targets and calculate the loss
+
+Assume $\pi_\theta(\text{Bonjour}\mid x)=0.40$ and
+$\pi_\theta(\text{EOS}\mid x,\text{Bonjour})=0.80$.
+Find the response probability, summed loss, and mean loss per response token. Which context is supplied at each prediction?
+:::
+
+### Worked calculation
+
+| Target | Supplied context | Probability | Negative log-probability |
+|---|---|---:|---:|
+| Bonjour | Prompt $x$ | 0.40 | 0.91629 |
+| EOS | $x$ followed by gold Bonjour | 0.80 | 0.22314 |
+
+Thus $\pi_\theta(y\mid x)=0.40\times0.80=0.32$,
+$\mathcal L=-\log0.32=1.13943$, and the per-token mean is $0.56972$.
+Response-token perplexity on this example is $\exp(0.56972)\approx1.7678$.
+This measures likelihood on these targets, not translation quality on unseen inputs.
+
+Training uses **teacher forcing**: every target receives preceding gold response tokens. At generation time those prefixes come from the model. These two prefix distributions need not match.
+
+## Loss masks, causal masks, and shifted labels
+
+Concatenate the serialized prompt and response into $s=(s_1,\ldots,s_n)$.
+Let $m_i=1$ if position $i$ is a supervised assistant target, and zero otherwise.
+A token-normalized batch objective is
+
+$$
+\mathcal L_{\mathrm{token}}
+=-\frac{\sum_b\sum_{i=2}^{n_b}m_{b,i}
+       \log\pi_\theta(s_{b,i}\mid s_{b,<i})}
+       {\sum_b\sum_{i=2}^{n_b}m_{b,i}}.
+$$ {#eq-mask}
+
+The **causal attention mask** prevents predictions from reading future tokens. The **loss mask** selects predictions contributing to the objective. Masking prompt losses does not hide the prompt from attention and does not stop gradients through representations used to encode it.
+
+Logits at input position $i-1$ predict the label at position $i$. The first response token is scored from the final prompt position. Padding is excluded from loss and must not act as real context. In multi-turn data, specify which assistant turns are supervised; user and system turns commonly remain context only.
+
+![The final prompt state predicts Bonjour; the state after gold Bonjour predicts EOS. Prompt tokens remain visible although their own prediction losses are masked.](images/sft-mask.png){#fig-sft-mask width=100%}
+
+A per-example mean, $\frac1B\sum_b\frac1{T_b}\mathcal L_b$, gives each example equal total weight. A global token mean gives longer responses more total weight. Summing response losses and averaging over examples is another convention. These objectives differ when lengths vary; document the choice before comparing runs.
+
+## The gradient behind the update
+
+For target token $v^\star$, vocabulary logits $z_v$, and probabilities
+$p_v=\exp(z_v)/\sum_u\exp(z_u)$,
+
+$$
+\ell=-z_{v^\star}+\log\sum_u e^{z_u},
+\qquad
+\frac{\partial\ell}{\partial z_v}=p_v-\mathbf1[v=v^\star].
+$$ {#eq-ce-gradient}
+
+If the correct token has probability 0.40, its logit derivative is $-0.60$ before averaging. A competitor with probability 0.35 has derivative $+0.35$. Gradient descent pushes toward a higher target logit and lower competing logits. Shared Transformer parameters couple many predictions; this is not an independent edit to each output probability.
+
+Full fine-tuning updates all permitted parameters. Parameter-efficient tuning changes a subset or an adapter parameterization. The trainable parameter choice is distinct from the supervised objective.
+
+## Data diversity and generalization
+
+Instruction data can combine rewriting, translation, extraction, classification, and open-ended answering. With task index $j$, task sampling weights $\alpha_j$, and $\sum_j\alpha_j=1$,
+
+$$
+\mathcal L_{\mathrm{mix}}=\sum_j\alpha_j
+\mathbb E_{(x,y)\sim\mathcal D_j}[\mathcal L_{\mathrm{SFT}}(\theta;x,y)].
+$$
+
+Uniform example sampling from a concatenated dataset favors larger datasets. Uniform task sampling changes the learning problem. Repeated synthetic examples are not independent supervision.
+
+FLAN studied instruction tuning across model scales, task mixtures, and reasoning data [@chung2022flan]. Self-Instruct generated and filtered instruction examples before tuning [@wang2023selfinstruct]. LIMA investigated 1,000 curated examples for a pretrained 65B model [@zhou2023lima]. These motivate attention to quality and coverage, not a universal minimum dataset size.
+
+Use held-out prompt families and, where possible, held-out tasks. Split before generating paraphrases or near-duplicates; otherwise evaluation may measure recognition of a training template.
+
+## Why demonstrations do not specify every preference
+
+A target answer provides a positive example but does not explicitly rank two plausible alternatives. For summarization, a preferred response $y_w$ may preserve a finding and its qualification; a rejected response $y_l$ may be shorter but turn a tentative finding into certainty. Pairwise feedback can express this distinction directly.
+
+**Synthesis.** SFT increases demonstrated-token likelihood under a chosen data distribution and mask. **Next question:** how does “this answer is better” become a differentiable signal?
+
+# Reward modeling from comparisons
+
+## From scores to preference probabilities
+
+Collect triples $(x,y_w,y_l)$ with both responses addressing the same prompt. A reward model produces a scalar, for example through a linear head on a final hidden state:
+
+$$
+r_\phi(x,y)=w^\top h_\phi(x,y)+b.
+$$
+
+The scalar is not a token probability or automatically a calibrated utility. A common pairwise model is
+
+$$
+P_\phi(y_w\succ y_l\mid x)
+=\frac{e^{r_w}}{e^{r_w}+e^{r_l}}
+=\sigma(r_w-r_l),
+\quad r_w=r_\phi(x,y_w),\quad r_l=r_\phi(x,y_l).
+$$ {#eq-bt}
+
+Comparison-based learning connects early human-feedback RL to summarization and assistant training [@christiano2017preferences; @stiennon2020summarize; @ouyang2022instructgpt]. Under the logistic model, maximum likelihood minimizes
+
+$$
+\mathcal L_{\mathrm{RM}}(\phi)
+=\mathbb E_{\mathcal D_{\mathrm{pref}}}
+\left[\log(1+\exp(-(r_w-r_l)))\right].
+$$ {#eq-rm}
+
+For $r_w=1.2$ and $r_l=0.4$, the margin is 0.8, the preference probability is about 0.6900, and the loss is about 0.3711. Writing $d=r_w-r_l$,
+
+$$
+\frac{\partial\ell}{\partial d}=\sigma(d)-1,\quad
+\frac{\partial\ell}{\partial r_w}\approx-0.3100,\quad
+\frac{\partial\ell}{\partial r_l}\approx+0.3100.
+$$
+
+The update increases the preferred score relative to the rejected score. Already well-separated pairs have smaller gradients.
+
+## Identifiability and disagreement
+
+Adding a common prompt-dependent constant leaves the comparison unchanged:
+$(r_w+c(x))-(r_l+c(x))=r_w-r_l$.
+Comparisons identify differences, not an absolute zero of utility. Multiplying rewards by a constant changes the logistic probabilities unless the preference model's temperature changes too. Reward scale also interacts with the later KL coefficient.
+
+If repeated judgments prefer $y_a$ with fraction $q$, use the soft-label loss
+
+$$
+\ell(d;q)=-q\log\sigma(d)-(1-q)\log(1-\sigma(d)),
+\qquad
+\frac{\partial\ell}{\partial d}=\sigma(d)-q.
+$$
+
+For $q=0.6$, the unconstrained optimum is $d=\log(0.6/0.4)\approx0.4055$.
+An infinite margin would misrepresent this disagreement. A scalar ranking also cannot represent every cyclic or context-dependent judgment pattern.
+
+Evaluate reward models on held-out prompts and candidate distributions, not merely shuffled pairs from familiar prompts. Comparisons from the same ranked set are statistically related and are not independent prompt observations.
+
+**Synthesis.** Reward learning estimates a comparison rule from an annotation process, not a universal definition of a good answer. **Next question:** how can a generator use this score without exploiting its weaknesses?
+
+# RLHF: reward maximization with a reference policy
+
+## A finite example explains the KL penalty
+
+Imagine three responses A, B, and C, with reference probabilities $(0.5,0.3,0.2)$ and fixed rewards $(1,0,-1)$. Maximizing expected reward alone puts all mass on A. This removes diversity and, with learned rewards, can amplify scoring errors.
+
+Instead consider
+
+$$
+J_x(\pi)=\sum_y\pi(y\mid x)r(x,y)
+-\beta\sum_y\pi(y\mid x)
+\log\frac{\pi(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}.
+$$ {#eq-kl-objective}
+
+The second sum is $D_{\mathrm{KL}}(\pi\Vert\pi_{\mathrm{ref}})$, an expectation under the **current** policy. It is nonnegative, although individual sampled log-ratios can be negative. Training averages $J_x$ over a prompt distribution.
+
+~~~{=latex}
+\Needspace{12\baselineskip}
+~~~
+
+At $\beta=1$, the optimum derived below reweights reference probabilities by $\exp(r)$:
+
+| Response | Reference | Reward | Unnormalized weight | Optimal probability |
+|---|---:|---:|---:|---:|
+| A | 0.5 | 1 | $0.5e^1=1.35914$ | 0.78440 |
+| B | 0.3 | 0 | $0.3e^0=0.30000$ | 0.17314 |
+| C | 0.2 | $-1$ | $0.2e^{-1}=0.07358$ | 0.04246 |
+
+The normalizer is $Z=1.73272$. Expected reward is about 0.74194 and KL about 0.19225, giving $J_x\approx0.54969=\log Z$. The reference has reward 0.3 and KL zero. This is an analytically solved illustration, not a benchmark.
+
+## Derive the optimum
+
+Assume a finite response space, positive reference probabilities, $\beta>0$, and unrestricted choice of $\pi$. Bounded response length makes the finite-space assumption explicit. Introduce $\lambda$ for $\sum_y\pi_y=1$:
+
+$$
+\mathcal F=\sum_y\pi_y r_y
+-\beta\sum_y\pi_y\log\frac{\pi_y}{q_y}
++\lambda\left(\sum_y\pi_y-1\right),
+\qquad q_y=\pi_{\mathrm{ref}}(y\mid x).
+$$
+
+Differentiation gives
+
+$$
+0=r_y-\beta\left(\log\frac{\pi_y}{q_y}+1\right)+\lambda,
+\qquad
+\pi_y=q_y e^{r_y/\beta}e^{\lambda/\beta-1}.
+$$
+
+Normalization determines the common factor:
+
+$$
+\boxed{\pi^*(y\mid x)=
+\frac{\pi_{\mathrm{ref}}(y\mid x)\exp(r(x,y)/\beta)}{Z(x)}},
+$$ {#eq-optimum}
+$$
+Z(x)=\sum_y\pi_{\mathrm{ref}}(y\mid x)e^{r(x,y)/\beta}.
+$$
+
+Substituting $\log\pi^*=\log\pi_{\mathrm{ref}}+r/\beta-\log Z$ verifies
+
+$$
+J_x(\pi)=\beta\log Z(x)-\beta D_{\mathrm{KL}}(\pi\Vert\pi^*).
+$$ {#eq-kl-check}
+
+The maximum occurs at $\pi^*$ because KL is nonnegative. For an infinite response space, a finite normalizer and suitable integrability conditions are also needed. A finite neural model need not realize this optimum exactly.
+
+Larger $\beta$ yields smaller departures from the reference for fixed rewards. As $\beta$ tends to zero, probability concentrates on maximal-reward responses within reference support. Zero reference probability cannot acquire positive mass with finite forward KL. Finite-logit softmax models ordinarily assign positive probabilities, but hard restrictions can introduce zeros.
+
+![Exact optimal policies for the three-response example as the KL coefficient varies. Rewards and reference probabilities are fixed; dotted lines show the reference. These curves are calculated from @eq-optimum, not fitted to experimental observations.](images/kl-temperature.png){#fig-kl-temperature width=95%}
+
+## From sequence scores to policy gradients
+
+For fixed reward $r_\phi$ and frozen reference, define
+$\ell_\theta(y)=\log\pi_\theta(y\mid x)-\log\pi_{\mathrm{ref}}(y\mid x)$.
+Careful differentiation yields
+
+$$
+\nabla_\theta J_x=
+\mathbb E_{y\sim\pi_\theta}\left[
+\left(r_\phi(x,y)-\beta\ell_\theta(y)\right)
+\nabla_\theta\log\pi_\theta(y\mid x)\right].
+$$ {#eq-policy-gradient}
+
+An extra term $-\beta\mathbb E[\nabla_\theta\log\pi_\theta]$ initially appears but vanishes because
+$\sum_y\nabla_\theta\pi_\theta(y\mid x)=\nabla_\theta1=0$.
+The reward is held fixed during this update. Discrete sampling prevents ordinary backpropagation through a sampled token identity; the expected objective still has a score-function gradient.
+
+A baseline $b(x)$ independent of the sampled response can be subtracted without changing the expectation. Well-chosen baselines reduce variance. Token-level methods use state-dependent value estimates to construct advantages.
+
+The log-ratio decomposes along the trajectory:
+
+$$
+\ell_\theta(y)=\sum_t\log
+\frac{\pi_\theta(y_t\mid s_t)}
+{\pi_{\mathrm{ref}}(y_t\mid s_t)},
+\qquad s_t=(x,y_{<t}).
+$$
+
+A common construction assigns each token a KL penalty and adds the learned response score at termination. The expected sum of log-ratios equals sequence KL; replacing these terms by absolute or squared log-ratios changes the objective.
+
+## Returns and advantages make credit assignment explicit
+
+Let $\widetilde r_t$ denote the token reward: a KL penalty at each step plus the response reward on the terminal step. In an undiscounted finite text episode, $\gamma=1$ is a natural choice; more generally $0\leq\gamma\leq1$ controls discounting. The return from state $s_t$ is
+
+$$
+G_t=\sum_{k=t}^{T}\gamma^{k-t}\widetilde r_k.
+$$
+
+A value model $V_\psi(s_t)$ predicts expected future return, and
+$\widehat A_t=G_t-V_\psi(s_t)$ compares the sampled outcome with that expectation. For two tokens with penalties $(-0.1,-0.2)$ and terminal score 1.0, rewards are $(-0.1,0.8)$. At $\gamma=1$, returns are $(0.7,0.8)$. If predicted values are $(0.5,0.6)$, the Monte Carlo advantages are $(0.2,0.2)$. Both sampled actions receive positive credit relative to those baselines.
+
+A common lower-variance construction uses temporal-difference residuals and generalized advantage estimation [@schulman2016gae]:
+
+$$
+\delta_t=\widetilde r_t+\gamma V_\psi(s_{t+1})-V_\psi(s_t),
+\qquad
+\widehat A_t^{(\lambda)}
+=\sum_{l=0}^{T-t}(\gamma\lambda)^l\delta_{t+l}.
+$$
+
+At actual termination, $V_\psi(s_{T+1})=0$. In the example, residuals are $(0,0.2)$; $\lambda=1$ recovers $(0.2,0.2)$ while $\lambda=0.5$ gives $(0.1,0.2)$. The parameter $\lambda$ trades longer-horizon sampled credit against bootstrapped estimates; it is unrelated to the Lagrange multiplier used earlier. An artificial rollout cutoff is not always a true terminal state, so terminal handling must match the environment.
+
+## PPO: local optimization versus reference regularization
+
+PPO reuses responses sampled from $\pi_{\mathrm{old}}$ for several optimization steps [@schulman2017ppo]. Its clipped surrogate is
+
+$$
+L_{\mathrm{clip}}(\theta)=\mathbb E_t\left[
+\min\left(\rho_t\widehat A_t,\,
+\operatorname{clip}(\rho_t,1-\epsilon,1+\epsilon)\widehat A_t\right)
+\right],
+$$ {#eq-ppo}
+$$
+\rho_t(\theta)=
+\frac{\pi_\theta(y_t\mid s_t)}
+{\pi_{\mathrm{old}}(y_t\mid s_t)}.
+$$
+
+Here $\widehat A_t$ is a fixed advantage estimate during the policy update, and $\epsilon$ is the clipping width. The surrogate is **maximized**; a minimization implementation negates it. Value regression and optional entropy terms are additional components.
+
+For $\widehat A_t=2$, $\rho_t=1.4$, and $\epsilon=0.2$, the unclipped term is 2.8 and the clipped term is 2.4. Taking the minimum removes further incentive in this surrogate to increase the ratio. For $\widehat A_t=-2$ and $\rho_t=0.6$, the terms are $-1.2$ and $-1.6$; the minimum is $-1.6$. Clipping is not a hard guarantee that all ratios stay within the interval.
+
+| Policy | Role | Typical lifetime |
+|---|---|---|
+| $\pi_{\mathrm{ref}}$ | KL anchor | Frozen across training |
+| $\pi_{\mathrm{old}}$ | Rollout policy for PPO ratios | Refreshed between rollout batches |
+| $\pi_\theta$ | Trainable policy | Updated during optimization |
+
+PPO-based RLHF involves generation, reward and reference scoring, advantage estimation, and repeated updates. InstructGPT provides a historical application, including an additional pretraining-data objective in its PPO-ptx variant [@ouyang2022instructgpt]. Our simplified objective isolates reward and KL; it is not a full reproduction of that recipe.
+
+**Synthesis.** RLHF changes the generated-response distribution under a learned score, while reference regularization limits drift. **Next question:** can the optimal-policy relationship turn comparisons directly into a policy loss?
+
+# Direct preference optimization
+
+## Eliminate the explicit reward model
+
+DPO uses the reward–policy relation in @eq-optimum to parameterize a comparison model directly [@rafailov2023dpo]. Rearranging gives
+
+$$
+r(x,y)=\beta\log
+\frac{\pi^*(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}
++\beta\log Z(x).
+$$
+
+For a trainable policy, define
+$r_\theta(x,y)=\beta\log[\pi_\theta(y\mid x)/\pi_{\mathrm{ref}}(y\mid x)]+c(x)$.
+For responses to the **same prompt**, $c(x)$ cancels. Define
+
+$$
+u_w=\log\pi_\theta(y_w\mid x)-\log\pi_{\mathrm{ref}}(y_w\mid x),
+$$
+$$
+u_l=\log\pi_\theta(y_l\mid x)-\log\pi_{\mathrm{ref}}(y_l\mid x).
+$$
+
+The preference logit is $\Delta_\theta=\beta(u_w-u_l)$ and the loss is
+
+$$
+\boxed{\mathcal L_{\mathrm{DPO}}(\theta)=
+\mathbb E_{\mathcal D_{\mathrm{pref}}}
+\left[-\log\sigma\!\left(\beta(u_w-u_l)\right)\right].}
+$$ {#eq-dpo}
+
+Computing this loss needs four sequence log-probabilities, not enumeration of all answers. Reference scores remain fixed. Original offline DPO uses existing comparison data without new rollouts inside each training step, a separate reward network, or a PPO value model.
+
+## Worked pair: reproduce the lecture calculation
+
+These are whole-response probabilities; remaining mass belongs to other responses.
+
+| Response | Reference | Current policy | Policy/reference |
+|---|---:|---:|---:|
+| Preferred $y_w$ | 0.25 | 0.50 | 2 |
+| Rejected $y_l$ | 0.25 | 0.25 | 1 |
+
+At $\beta=1$,
+
+$$
+u_w=\log2,\quad u_l=0,\quad \Delta=\log2,
+$$
+$$
+\sigma(\Delta)=\frac23,\qquad
+\ell=\log(3/2)\approx0.40547.
+$$
+
+If policy and reference are identical, both log-ratios vanish: $\Delta=0$ and $\ell=\log2\approx0.69315$. This remains true even if the reference assigns very different probabilities to the responses. DPO measures a relative change from that reference.
+
+The value $2/3$ is the implied comparison probability, not the 0.50 generation probability in the table.
+
+## Gradient and a counterexample
+
+Let $g=\nabla_\theta\log\pi_\theta(y_w\mid x)
+-\nabla_\theta\log\pi_\theta(y_l\mid x)$. Then
+
+$$
+\nabla_\theta\ell=-\beta\sigma(-\Delta_\theta)\,g.
+$$ {#eq-dpo-gradient}
+
+At initialization the multiplier is $-\beta/2$. At large positive margins its magnitude approaches zero. Shared parameters still couple many response probabilities.
+
+A lower pair loss does **not** guarantee an increase in the preferred response's absolute probability. Starting from reference probabilities $(0.25,0.25)$, take a new policy with $(0.20,0.10)$ for preferred and rejected responses. Relative factors are $(0.8,0.4)$; hence $\Delta=\log2$ and loss 0.40547. The preferred response became less likely, but the rejected response fell more.
+
+## Assumptions and practical limits
+
+The connection assumes the logistic comparison model, the KL-regularized objective, sufficient reference support, and a useful policy class. Ideal-optimum equivalence does not imply identical finite-data behavior for DPO and PPO. Optimization error, label noise, capacity, and training-pair coverage matter.
+
+The coefficient $\beta$ multiplies the DPO logit but penalizes KL in the reward-maximization formulation. This follows from the reward–policy reparameterization. Observed KL in a finite DPO run need not vary monotonically with $\beta$ at a fixed update count: margin saturation, learning rate, and data interact.
+
+# Implementation: score the right tokens
+
+The following framework-neutral pseudocode specifies tensor alignment. Actual libraries may perform shifting internally.
+
+~~~python
+def response_logprob(model, tokens, attention_mask, response_mask):
+    # Each row: prompt + response + padding.
+    # response_mask marks target positions, including EOS if used.
+    logits = model(tokens, attention_mask).logits
+    next_logp = log_softmax(logits[:, :-1, :], dim=-1)
+    targets = tokens[:, 1:]
+    token_logp = gather(next_logp, targets)
+    active = response_mask[:, 1:] & attention_mask[:, 1:]
+    return (token_logp * active).sum(dim=-1)
+
+chosen = response_logprob(policy, chosen_tokens, chosen_attn, chosen_mask)
+rejected = response_logprob(policy, reject_tokens, reject_attn, reject_mask)
+with no_grad():
+    ref_chosen = response_logprob(reference, chosen_tokens,
+                                  chosen_attn, chosen_mask)
+    ref_rejected = response_logprob(reference, reject_tokens,
+                                    reject_attn, reject_mask)
+
+margin = beta * ((chosen - ref_chosen) - (rejected - ref_rejected))
+loss = softplus(-margin).mean()
+loss.backward()
+~~~
+
+Use stable log-softmax and softplus operations rather than multiplying token probabilities or naively taking the logarithm of a sigmoid. Both responses must use the same serialized prompt and tokenizer conventions under policy and reference. Each response is conditioned on **its own** prefix; rejected tokens must not be scored after preferred tokens.
+
+Original sequence-level DPO uses summed response log-probabilities. Dividing each sum by response length changes the objective and its sequence-likelihood interpretation. Ignore padding and apply a consistent termination convention. Inspect tokenized examples: truncation may remove the decisive part of a preference pair.
+
+Useful invariants: identical policy/reference scores give zero margins; swapping winner and loser flips the margin; masked padding leaves scores unchanged; and a hand-computed two-token example agrees with the scorer. A smoothly falling training loss does not rule out an alignment bug.
+
+# Evidence, evaluation, and failure modes
+
+## Interpret results within their settings
+
+| Study | Setting | Supported conclusion |
+|---|---|---|
+| GPT-3 [@brown2020fewshot] | Fixed-weight prompting across tasks | Context demonstrations can alter performance |
+| FLAN [@chung2022flan] | Instruction mixtures and model families | Instruction supervision can improve transfer |
+| InstructGPT [@ouyang2022instructgpt] | Human comparisons on the study's prompts | 1.3B InstructGPT outputs were preferred to 175B GPT-3 outputs in that setting |
+| DPO [@rafailov2023dpo] | Sentiment, summarization, dialogue | Direct comparison training is a practical alternative to the tested RL baselines |
+| Overoptimization [@gao2022overoptimization] | Synthetic labels from a fixed “gold” reward model | Proxy optimization can reduce gold-model scores |
+
+These are historical experiments, not a current ranking. The InstructGPT result does not imply smaller models are generally more capable. Gao et al.'s gold model is a stand-in for human evaluation, not ground truth about human values.
+
+MMLU measures multiple-choice accuracy over 57 subjects [@hendrycks2021mmlu]. BIG-bench collects diverse language tasks [@srivastava2023bigbench]. Neither alone measures all of instruction adherence, factuality, calibration, and interactive performance.
+
+For $N$ binary-scored items, accuracy is
+$\widehat a=N^{-1}\sum_i\mathbf1[\widehat y_i=y_i]$.
+For independent comparisons without ties, an approximate win-rate standard error is $\sqrt{\widehat p(1-\widehat p)/N}$.
+At $\widehat p=0.60$ and $N=100$, this is 0.049; a rough normal 95% interval is $0.60\pm0.096$.
+Correlated judgments, repeated ratings, ties, or small samples require more suitable analyses, such as resampling at the prompt level.
+
+Report prompt sets, model versions, decoding settings, answer extraction, tie handling, judge instructions, and uncertainty. Randomize response order. Inspect results by task and response length. Judge preferences may reflect style or position bias; win rate is not factual accuracy.
+
+## Reward hacking is a proxy problem
+
+In CoastRunners, a boat earned game points by repeatedly collecting targets rather than finishing the race [@openai2016reward]. This illustrates a **designed reward** failing to express an intended goal, not an experiment showing failure of human-preference training.
+
+Comparisons can help specify hard-to-code behaviors [@christiano2017preferences], but the learned predictor of judgments is another proxy. A fluent unsupported claim may outrank a cautious correct answer if the comparison process rewards confidence.
+
+Write $r_\phi(x,y)=r_{\mathrm{target}}(x,y)+e(x,y)$.
+On the original candidate distribution, errors might average near zero. Selecting unusually high $r_\phi$ can also select unusually positive $e$. Low average reward-model error before optimization does not guarantee reliability after the policy moves.
+
+KL can limit movement but cannot certify truth. Independent evaluation, fresh feedback on generated responses, and task-specific verification remain necessary. DPO removes an explicit reward-network stage; it does not remove biased judgments or distribution shift.
+
+## Preference is not universal
+
+Annotators may value different detail levels, styles, or interpretations of ambiguous instructions. A pooled scalar model compresses those differences. Distinguish factual disagreement, goal disagreement, and stylistic disagreement before treating all of them as noise.
+
+“Alignment” in a paper may mean agreement with a particular preference dataset. It is not a proof that the model is always truthful, safe, or representative of every user.
+
+**Synthesis.** Optimize a specified signal, then evaluate the behavior that matters using independent evidence. **Next question:** what if the missing ingredient is external information or the ability to act?
+
+# Outlook: RAG and agentic systems
+
+Post-training does not ensure that the model has an updated document, can verify a source, or can observe an action's result.
+
+**Retrieval-augmented generation (RAG)** supplies external documents to inform generation [@lewis2020rag]. For a question about an updated course policy, retrieving the policy is a different intervention from making an unsupported answer more confident. Retrieval relevance and whether evidence supports the generated claim become separate evaluation questions.
+
+**Agentic systems** add an action–observation loop. A model proposes a tool action, the environment returns an observation, and the next decision uses the updated history. ReAct is an early research example combining reasoning and actions [@yao2023react]. Generating an action is not evidence that it succeeded; the observation matters.
+
+![Retrieved evidence supplies context; tool actions return observations to a decision loop. Post-training supplies the policy, while the surrounding system determines available evidence and feedback.](images/system-outlook.png){#fig-system-outlook width=100%}
+
+These topics preview possible future lectures, not additional completed chapters or a commitment to cover them this year. The question to carry forward is: **how should we evaluate an assistant whose success depends on evidence and actions outside its generated text?**
+
+# Essential distinctions and further study
+
+| Method | Signal | Updated object | Limitation |
+|---|---|---|---|
+| In-context learning | Prompt demonstrations | Context and activations | No persistent weight update |
+| SFT | Demonstrated tokens | Policy parameters | Learns the supplied target distribution |
+| Reward modeling | Pairwise judgments | Reward parameters | Predicts an annotation process |
+| PPO-based RLHF | Reward on generated responses | Policy and usually value estimator | Can exploit reward errors |
+| Offline DPO | Preference pairs and reference scores | Policy parameters | Relative margins do not ensure absolute quality |
+
+A reading route: GPT-3 for conditioning without updates; FLAN for instruction transfer; InstructGPT and the summarization paper for human-feedback pipelines; PPO for its surrogate; then DPO's mathematical appendices for the reward–policy relationship. Read Gao et al. alongside optimization methods to keep proxy failure in view. RAG and ReAct belong to the next stage.
+
+## Exercises with brief answers
+
+1. **Masking:** does removing prompt losses make prompt embeddings untrainable?\
+   **Answer:** no; response losses backpropagate through computations using the prompt.
+
+2. **Offsets:** add 7 to both scores $(1.2,0.4)$. What changes?\
+   **Answer:** neither the margin 0.8 nor the preference probability changes.
+
+3. **Scale:** multiply both $r$ and $\beta$ by 3 in @eq-optimum.\
+   **Answer:** $r/\beta$ and the optimal policy remain unchanged.
+
+4. **Initialization:** the reference prefers the chosen answer ten times more than the rejected one. What is DPO's initial margin when the policy equals the reference?\
+   **Answer:** zero; both policy/reference ratios are one.
+
+5. **Two policies:** why not replace $\pi_{\mathrm{ref}}$ everywhere by $\pi_{\mathrm{old}}$?\
+   **Answer:** the rollout distribution and long-term regularization anchor have different roles; replacing one changes the objective.
+
+6. **Evaluation:** reward rises while factuality falls. Is this a contradiction?\
+   **Answer:** no; the optimized score and independently measured factuality differ.
+
+# References {.unnumbered}
+
+::: {#refs}
+:::

@@ -1,0 +1,16 @@
+digraph {
+  graph [rankdir=LR, bgcolor="transparent", pad=0.2, nodesep=0.4, ranksep=0.5, dpi=180];
+  node [shape=box, style="rounded,filled", fillcolor="#eaf3f4", color="#107983", fontname="Noto Sans", fontsize=16, margin="0.2,0.17"];
+  edge [color="#526774", fontname="Noto Sans", fontsize=12];
+  query [label="User question"];
+  docs [label="Retrieve documents\nExternal evidence", fillcolor="#f6efe1"];
+  policy [label="Post-trained policy\nContext + history"];
+  tool [label="Tool / environment", fillcolor="#f6efe1"];
+  answer [label="Answer supported\nby available evidence"];
+  query -> docs;
+  query -> policy;
+  docs -> policy [label="sources"];
+  policy -> tool [label="action"];
+  tool -> policy [label="observation"];
+  policy -> answer;
+}
